@@ -7,7 +7,7 @@ import { SimplePool } from "nostr-tools";
 import immunityService from "./immunityService.js";
 import nostrService from "./nostrService.js";
 import zombieService from "./zombieService.js";
-import zombieClassificationSettings from "./settings/zombieClassificationSettings.js";
+import { unresolvedUsers, mergeIfNewer } from "./activityEvidence.js";
 
 class ScoutService {
   constructor() {
@@ -445,20 +445,9 @@ class ScoutService {
       );
 
       // 1c. Fall back to aggressive retry for everyone smart retry did not
-      // PROVE alive. A user's declared relays can hold only stale events
-      // while they actually post elsewhere, so "found some events" is not
-      // enough to stop looking: only evidence newer than the shortest
-      // zombie threshold ends the search. Everyone else — nothing found, or
-      // only stale events found — still gets the broad fallback search.
-      const { fresh, rotting, ancient } =
-        zombieClassificationSettings.getSettings();
-      const aliveCutoff =
-        Math.floor(Date.now() / 1000) - Math.min(fresh, rotting, ancient) * 86400;
-      const newestAt = (events) =>
-        (events || []).reduce((max, e) => Math.max(max, e.created_at || 0), 0);
-      const stillNoActivity = usersWithNoActivity.filter(
-        (pubkey) => newestAt(activityMap.get(pubkey)) <= aliveCutoff,
-      );
+      // PROVE alive (nothing found, or only stale events) — see
+      // activityEvidence.js.
+      const stillNoActivity = unresolvedUsers(usersWithNoActivity, activityMap);
 
       if (stillNoActivity.length > 0) {
         console.log(
@@ -472,12 +461,7 @@ class ScoutService {
 
         let fallbackRecovered = 0;
         for (const [pubkey, events] of aggressiveResults.entries()) {
-          // Keep whichever result shows the newer activity — the fallback
-          // must never replace fresher evidence with staler evidence.
-          if (events.length > 0 && newestAt(events) >= newestAt(activityMap.get(pubkey))) {
-            activityMap.set(pubkey, events);
-            fallbackRecovered++;
-          }
+          if (mergeIfNewer(activityMap, pubkey, events)) fallbackRecovered++;
         }
 
         console.log(

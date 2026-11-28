@@ -2,6 +2,7 @@ import { differenceInDays } from "date-fns";
 import nostrService from "./nostrService";
 import immunityService from "./immunityService";
 import zombieClassificationSettings from "./settings/zombieClassificationSettings";
+import { unresolvedUsers, mergeIfNewer } from "./activityEvidence";
 import batchSettings from "./settings/batchSettings";
 import localforage from "localforage";
 
@@ -989,10 +990,12 @@ class ZombieService {
         );
 
         // Fall back to aggressive retry for remaining users without relay lists
-        const stillNoActivity = usersWithNoActivity.filter((pubkey) => {
-          const events = activityData.get(pubkey) || [];
-          return events.length === 0;
-        });
+        // — everyone smart retry did not PROVE alive (nothing found, or only
+        // stale events), see activityEvidence.js.
+        const stillNoActivity = unresolvedUsers(
+          usersWithNoActivity,
+          activityData,
+        );
 
         if (stillNoActivity.length > 0) {
           console.log(
@@ -1006,10 +1009,7 @@ class ZombieService {
 
           let fallbackRecovered = 0;
           for (const [pubkey, events] of aggressiveResults.entries()) {
-            if (events.length > 0) {
-              activityData.set(pubkey, events);
-              fallbackRecovered++;
-            }
+            if (mergeIfNewer(activityData, pubkey, events)) fallbackRecovered++;
           }
 
           console.log(
