@@ -12,15 +12,21 @@ export function newestAt(events) {
   return (events || []).reduce((max, e) => Math.max(max, e.created_at || 0), 0);
 }
 
+function aliveCutoff() {
+  const { fresh, rotting, ancient } = zombieClassificationSettings.getSettings();
+  return Math.floor(Date.now() / 1000) - Math.min(fresh, rotting, ancient) * 86400;
+}
+
+// True when the newest event is recent enough to prove the user is alive.
+export function provesAlive(events) {
+  return newestAt(events) > aliveCutoff();
+}
+
 // Users whose newest known event is not recent enough to prove liveness
 // (nothing found, or only stale events found).
 export function unresolvedUsers(pubkeys, activityMap) {
-  const { fresh, rotting, ancient } = zombieClassificationSettings.getSettings();
-  const aliveCutoff =
-    Math.floor(Date.now() / 1000) - Math.min(fresh, rotting, ancient) * 86400;
-  return pubkeys.filter(
-    (pubkey) => newestAt(activityMap.get(pubkey)) <= aliveCutoff,
-  );
+  const cutoff = aliveCutoff();
+  return pubkeys.filter((pubkey) => newestAt(activityMap.get(pubkey)) <= cutoff);
 }
 
 // Store `events` for `pubkey` only if they are non-empty and not staler than

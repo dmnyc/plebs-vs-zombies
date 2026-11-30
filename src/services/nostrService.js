@@ -9,6 +9,7 @@ import syncManager from "./syncManager.js";
 import primalCacheService from "./primalCacheService.js";
 import * as vertexRelayService from "./vertexRelayService.js";
 import zombieClassificationSettings from "./settings/zombieClassificationSettings.js";
+import { provesAlive } from "./activityEvidence.js";
 import { markDeliberateEdit } from "../lib/lazarus/deliberate.js";
 
 // Liveness detection: any event a user signs proves their key is still in use.
@@ -29,6 +30,13 @@ const LIVENESS_KINDS = [
   30000, 30001, 30002, 30003, 30008, 30009, 30017, 30018, 30023, 30024, 30078,
   30311, 30315, 30402, 30617, 30618, 31922, 31923, 31924, 31925, 31989, 31990,
   34235, 34550,
+  // Beyond the core set: other kinds a real account signs that relays keep.
+  // Only the fallback for relays that mishandle kind-less filters, so it can
+  // afford to be generous — but never list kinds the user doesn't sign
+  // (9735/7000-series results, 1059 gift wraps) or ephemeral kinds.
+  2, 9, 10, 11, 12, 21, 22, 43, 44, 1018, 1222, 1244, 9021,
+  9041, 10005, 10006, 10007, 10009, 10012, 10050, 10063, 30004, 30005, 30015,
+  30030, 30063, 30818, 31890,
 ];
 
 // Reference counts of concurrent activity lookups per non-default relay.
@@ -42,6 +50,15 @@ const activityRelayUses = new Map();
 // NIP-65 lists are written both ways, so every permanent-relay check must
 // compare normalized forms — otherwise the app's own default relays look
 // disposable and get disconnected by the cleanup paths.
+// Merge two plain-event lists by id, newest first, capped at `limit`.
+const mergeNewest = (a, b, limit) => {
+  const byId = new Map();
+  for (const e of [...a, ...b]) if (e?.id && !byId.has(e.id)) byId.set(e.id, e);
+  return [...byId.values()]
+    .sort((x, y) => y.created_at - x.created_at)
+    .slice(0, limit);
+};
+
 const relayKey = (url) => String(url || "").trim().toLowerCase().replace(/\/+$/, "");
 
 // NDKRelayStatus.CONNECTED is 5 in NDK 2.x (1 is DISCONNECTED). Older code in
@@ -1347,10 +1364,13 @@ class NostrService {
     const base = { authors: [pubkey], limit: Math.max(limit, 10) };
 
     const anyKind = await run(base);
-    if (anyKind.length > 0) return anyKind;
+    if (provesAlive(anyKind)) return anyKind;
 
-    // Fallback: explicit kinds for relays that mishandle kind-less filters.
-    return run({ ...base, kinds: LIVENESS_KINDS });
+    // Unless that proves liveness, also ask with explicit kinds and merge:
+    // some relays mishandle or reject kind-less filters, and older events
+    // from the others must not hide what only those relays hold.
+    const kinded = await run({ ...base, kinds: LIVENESS_KINDS });
+    return mergeNewest(anyKind, kinded, limit);
   }
 
   /**
@@ -2006,22 +2026,39 @@ class NostrService {
       }
 
       try {
+        // No `kinds`: any signed event proves the key is in use. Only when
+        // that comes back empty retry with the explicit kind list, for
+        // relays that mishandle kind-less filters.
         const individualFilter = {
-          kinds: LIVENESS_KINDS,
           authors: [pubkey],
           limit: 500, // Very high limit for individual search
           // No time limit - search all time
         };
 
-        const events = await Promise.race([
-          this.ndk.fetchEvents(individualFilter, {}, this.relaySetFor()),
-          new Promise((_, reject) =>
-            setTimeout(
-              () => reject(new Error("Individual search timeout")),
-              15000,
+        const search = (filter) =>
+          Promise.race([
+            this.ndk.fetchEvents(filter, {}, this.relaySetFor()),
+            new Promise((_, reject) =>
+              setTimeout(
+                () => reject(new Error("Individual search timeout")),
+                15000,
+              ),
             ),
+          ]);
+
+        // Ask for every kind and, concurrently, with the kind list, then
+        // merge: relays like purplepag.es reject kind-less filters, so
+        // older events elsewhere must not hide what only they hold. One
+        // query timing out must not discard the other's results.
+        const [anyKind, kinded] = await Promise.all([
+          search(individualFilter).catch(() => new Set()),
+          search({ ...individualFilter, kinds: LIVENESS_KINDS }).catch(
+            () => new Set(),
           ),
         ]);
+        const byId = new Map();
+        for (const e of [...anyKind, ...kinded]) if (!byId.has(e.id)) byId.set(e.id, e);
+        const events = new Set(byId.values());
 
         for (const event of events) {
           const currentEvents = retryResults.get(pubkey) || [];
@@ -3524,14 +3561,6 @@ class NostrService {
   }
 
   async fetchUserActivitySingle(pubkey, relays, limit = 5) {
-    const filter = {
-      kinds: LIVENESS_KINDS,
-      authors: [pubkey],
-      limit: limit,
-    };
-
-    const events = [];
-
     try {
       // Use the main NDK instance with per-user relay URLs
       //
@@ -3555,13 +3584,6 @@ class NostrService {
         activityRelayUses.set(key, (activityRelayUses.get(key) || 0) + 1);
       }
 
-      const subOpts = { closeOnEose: true };
-      if (relays && relays.length > 0) {
-        subOpts.relayUrls = relays;
-      }
-
-      const subscription = this.ndk.subscribe(filter, subOpts);
-
       const releaseTrackedRelays = () => {
         for (const key of tracked) {
           const uses = (activityRelayUses.get(key) || 0) - 1;
@@ -3578,33 +3600,47 @@ class NostrService {
         }
       };
 
-      return new Promise((resolve) => {
-        const timeout = setTimeout(() => {
-          subscription.stop();
-          releaseTrackedRelays();
-          events.sort((a, b) => b.created_at - a.created_at);
-          resolve(events.slice(0, limit));
-        }, 10000); // 10 second timeout
+      const subOpts = { closeOnEose: true };
+      if (relays && relays.length > 0) {
+        subOpts.relayUrls = relays;
+      }
 
-        subscription.on("event", (event) => {
-          events.push(event);
+      const runOnce = (filter) =>
+        new Promise((resolve) => {
+          const events = [];
+          const subscription = this.ndk.subscribe(filter, subOpts);
+          const finish = () => {
+            clearTimeout(timeout);
+            try {
+              subscription.stop();
+            } catch (_) {}
+            events.sort((a, b) => b.created_at - a.created_at);
+            resolve(events.slice(0, limit));
+          };
+          const timeout = setTimeout(finish, 10000); // 10 second timeout
+          subscription.on("event", (event) => {
+            events.push(event);
+          });
+          subscription.on("eose", finish);
+          subscription.on("error", finish);
         });
 
-        subscription.on("eose", () => {
-          clearTimeout(timeout);
-          subscription.stop();
-          releaseTrackedRelays();
-          events.sort((a, b) => b.created_at - a.created_at);
-          resolve(events.slice(0, limit));
-        });
-
-        subscription.on("error", () => {
-          clearTimeout(timeout);
-          subscription.stop();
-          releaseTrackedRelays();
-          resolve(events);
-        });
-      });
+      try {
+        // Any signed event proves the key is in use, so ask for every kind
+        // — and, concurrently, with the explicit kind list, then merge. Some
+        // relays (purplepag.es is one of ours) reject kind-less filters
+        // outright, so evidence held only there is invisible to the first
+        // query, and older events elsewhere would otherwise hide it. Running
+        // both at once costs no extra latency over running one.
+        const base = { authors: [pubkey], limit };
+        const [anyKind, kinded] = await Promise.all([
+          runOnce(base),
+          runOnce({ ...base, kinds: LIVENESS_KINDS }),
+        ]);
+        return mergeNewest(anyKind, kinded, limit);
+      } finally {
+        releaseTrackedRelays();
+      }
     } catch (error) {
       console.warn(
         `Single user fetch failed for ${pubkey.substring(0, 8)}...:`,

@@ -44,6 +44,17 @@ describe("getProfilesActivityScout", () => {
     expect(peak).toBe(3);
   });
 
+  it("queries every kind, so list edits, articles and the like count as alive", async () => {
+    const filters = [];
+    installNdk(async (filter) => {
+      filters.push(filter);
+      return new Set();
+    });
+    await scout.getProfilesActivityScout(pubkeys);
+    expect(filters.length).toBeGreaterThan(0);
+    for (const f of filters) expect(f.kinds).toBeUndefined();
+  });
+
   it("covers every batch exactly once", async () => {
     const seen = [];
     installNdk(async (filter) => {
