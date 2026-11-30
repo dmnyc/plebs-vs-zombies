@@ -6,7 +6,9 @@ const PUBKEY = "a".repeat(64);
 const DEFAULT_RELAY = "wss://default.example";
 
 // Fake NDK: a pool of relay doubles, plus subscriptions the test drives by hand.
-const hit = { created_at: 100 };
+// A recent event: proves the user alive, so no fallback query follows.
+const hit = { id: "hit", created_at: Math.floor(Date.now() / 1000) - 86400 };
+const stale = { id: "stale", created_at: Math.floor(Date.now() / 1000) - 300 * 86400 };
 
 function installFakeNdk() {
   const pool = { relays: new Map() };
@@ -48,15 +50,18 @@ describe("fetchUserActivitySingle relay cleanup", () => {
     const first = nostrService.fetchUserActivitySingle(PUBKEY, ["wss://Shared.example"]);
     const second = nostrService.fetchUserActivitySingle(PUBKEY, ["wss://shared.example"]);
 
+    // Each lookup opens two subscriptions (kind-less + kind list).
     fake.subs[0].fire("event", hit);
     fake.subs[0].fire("eose");
+    fake.subs[1].fire("eose");
     await first;
     // Another lookup is still in flight on this relay: must not disconnect.
     expect(shared.disconnect).not.toHaveBeenCalled();
     expect(fake.pool.relays.has("wss://shared.example/")).toBe(true);
 
-    fake.subs[1].fire("event", hit);
-    fake.subs[1].fire("eose");
+    fake.subs[2].fire("event", hit);
+    fake.subs[2].fire("eose");
+    fake.subs[3].fire("eose");
     await second;
     expect(shared.disconnect).toHaveBeenCalledTimes(1);
     expect(fake.pool.relays.has("wss://shared.example/")).toBe(false);
@@ -67,6 +72,7 @@ describe("fetchUserActivitySingle relay cleanup", () => {
     const lookup = nostrService.fetchUserActivitySingle(PUBKEY, [DEFAULT_RELAY]);
     fake.subs[0].fire("event", hit);
     fake.subs[0].fire("eose");
+    fake.subs[1].fire("eose");
     await lookup;
     expect(def.disconnect).not.toHaveBeenCalled();
     expect(fake.pool.relays.has(`${DEFAULT_RELAY}/`)).toBe(true);
@@ -80,6 +86,7 @@ describe("fetchUserActivitySingle relay cleanup", () => {
     ]);
     fake.subs[0].fire("event", hit);
     fake.subs[0].fire("eose");
+    fake.subs[1].fire("eose");
     await lookup;
     expect(def.disconnect).not.toHaveBeenCalled();
     expect(fake.pool.relays.has(`${DEFAULT_RELAY}/`)).toBe(true);
@@ -89,44 +96,53 @@ describe("fetchUserActivitySingle relay cleanup", () => {
     const relay = fake.addRelay("wss://flaky.example");
     const lookup = nostrService.fetchUserActivitySingle(PUBKEY, ["wss://flaky.example"]);
     fake.subs[0].fire("error");
-    await Promise.resolve();
-    fake.subs[1].fire("error"); // the kind-list fallback errors too
+    fake.subs[1].fire("error");
     await lookup;
     expect(relay.disconnect).toHaveBeenCalledTimes(1);
   });
 
-  it("asks for every kind first, and falls back to the kind list only when that is empty", async () => {
-    const lookup = nostrService.fetchUserActivitySingle(PUBKEY, ["wss://x.example"]);
-    expect(nostrService.ndk.subscribe.mock.calls[0][0].kinds).toBeUndefined();
-
-    fake.subs[0].fire("eose"); // nothing found
+  it("still asks with the kind list when the kind-less query only finds stale events, and keeps the newer one", async () => {
+    // purplepag.es-style relays reject kind-less filters: the first query sees
+    // only old events elsewhere, the kind-list query sees the recent one.
+    const lookup = nostrService.fetchUserActivitySingle(PUBKEY, ["wss://p.example"]);
+    fake.subs[0].fire("event", stale);
+    fake.subs[0].fire("eose");
     await Promise.resolve();
-    const fallback = nostrService.ndk.subscribe.mock.calls[1][0];
-    expect(fallback.kinds.length).toBeGreaterThan(10);
-    expect(fallback.kinds).toContain(10002); // relay-list edits count
-    expect(fallback.kinds).toContain(30023);
-
+    expect(nostrService.ndk.subscribe).toHaveBeenCalledTimes(2);
     fake.subs[1].fire("event", hit);
     fake.subs[1].fire("eose");
-    expect(await lookup).toHaveLength(1);
+    const events = await lookup;
+    expect(events.map((e) => e.id)).toEqual(["hit", "stale"]);
   });
 
-  it("does not run the fallback when the kind-less query finds events, and releases once", async () => {
+  it("runs a kind-less and a kind-list query concurrently, and keeps the newer event", async () => {
+    // purplepag.es-style relays reject kind-less filters: the kind-less query
+    // sees only old events elsewhere, the kind-list query sees the recent one.
+    const lookup = nostrService.fetchUserActivitySingle(PUBKEY, ["wss://p.example"]);
+    const calls = nostrService.ndk.subscribe.mock.calls;
+    expect(calls).toHaveLength(2);
+    const kindLess = calls.findIndex(([f]) => f.kinds === undefined);
+    const kinded = calls.findIndex(([f]) => Array.isArray(f.kinds));
+    expect(kindLess).toBeGreaterThanOrEqual(0);
+    expect(kinded).toBeGreaterThanOrEqual(0);
+    expect(calls[kinded][0].kinds).toContain(10002); // relay-list edits count
+    expect(calls[kinded][0].kinds).toContain(30023);
+
+    fake.subs[kindLess].fire("event", stale);
+    fake.subs[kindLess].fire("eose");
+    fake.subs[kinded].fire("event", hit);
+    fake.subs[kinded].fire("eose");
+    const events = await lookup;
+    expect(events.map((e) => e.id)).toEqual(["hit", "stale"]);
+  });
+
+  it("releases a shared relay once, after both queries finish", async () => {
     const relay = fake.addRelay("wss://y.example");
     const lookup = nostrService.fetchUserActivitySingle(PUBKEY, ["wss://y.example"]);
     fake.subs[0].fire("event", hit);
     fake.subs[0].fire("eose");
-    await lookup;
-    expect(nostrService.ndk.subscribe).toHaveBeenCalledTimes(1);
-    expect(relay.disconnect).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps the relay held between the kind-less query and its fallback", async () => {
-    const relay = fake.addRelay("wss://z.example");
-    const lookup = nostrService.fetchUserActivitySingle(PUBKEY, ["wss://z.example"]);
-    fake.subs[0].fire("eose"); // empty -> fallback starts
     await Promise.resolve();
-    expect(relay.disconnect).not.toHaveBeenCalled();
+    expect(relay.disconnect).not.toHaveBeenCalled(); // second query still running
     fake.subs[1].fire("eose");
     await lookup;
     expect(relay.disconnect).toHaveBeenCalledTimes(1);
@@ -152,6 +168,7 @@ describe("closeNonPermanentRelays", () => {
     // The swept lookup's own later cleanup must no-op safely, not double-disconnect.
     fake.subs[0].fire("event", hit);
     fake.subs[0].fire("eose");
+    fake.subs[1].fire("eose");
     await inFlight;
     expect(a.disconnect).toHaveBeenCalledTimes(1);
   });

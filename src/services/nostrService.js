@@ -9,6 +9,7 @@ import syncManager from "./syncManager.js";
 import primalCacheService from "./primalCacheService.js";
 import * as vertexRelayService from "./vertexRelayService.js";
 import zombieClassificationSettings from "./settings/zombieClassificationSettings.js";
+import { provesAlive } from "./activityEvidence.js";
 import { markDeliberateEdit } from "../lib/lazarus/deliberate.js";
 
 // Liveness detection: any event a user signs proves their key is still in use.
@@ -49,6 +50,15 @@ const activityRelayUses = new Map();
 // NIP-65 lists are written both ways, so every permanent-relay check must
 // compare normalized forms — otherwise the app's own default relays look
 // disposable and get disconnected by the cleanup paths.
+// Merge two plain-event lists by id, newest first, capped at `limit`.
+const mergeNewest = (a, b, limit) => {
+  const byId = new Map();
+  for (const e of [...a, ...b]) if (e?.id && !byId.has(e.id)) byId.set(e.id, e);
+  return [...byId.values()]
+    .sort((x, y) => y.created_at - x.created_at)
+    .slice(0, limit);
+};
+
 const relayKey = (url) => String(url || "").trim().toLowerCase().replace(/\/+$/, "");
 
 // NDKRelayStatus.CONNECTED is 5 in NDK 2.x (1 is DISCONNECTED). Older code in
@@ -1354,10 +1364,13 @@ class NostrService {
     const base = { authors: [pubkey], limit: Math.max(limit, 10) };
 
     const anyKind = await run(base);
-    if (anyKind.length > 0) return anyKind;
+    if (provesAlive(anyKind)) return anyKind;
 
-    // Fallback: explicit kinds for relays that mishandle kind-less filters.
-    return run({ ...base, kinds: LIVENESS_KINDS });
+    // Unless that proves liveness, also ask with explicit kinds and merge:
+    // some relays mishandle or reject kind-less filters, and older events
+    // from the others must not hide what only those relays hold.
+    const kinded = await run({ ...base, kinds: LIVENESS_KINDS });
+    return mergeNewest(anyKind, kinded, limit);
   }
 
   /**
@@ -2033,10 +2046,19 @@ class NostrService {
             ),
           ]);
 
-        let events = await search(individualFilter);
-        if (events.size === 0) {
-          events = await search({ ...individualFilter, kinds: LIVENESS_KINDS });
-        }
+        // Ask for every kind and, concurrently, with the kind list, then
+        // merge: relays like purplepag.es reject kind-less filters, so
+        // older events elsewhere must not hide what only they hold. One
+        // query timing out must not discard the other's results.
+        const [anyKind, kinded] = await Promise.all([
+          search(individualFilter).catch(() => new Set()),
+          search({ ...individualFilter, kinds: LIVENESS_KINDS }).catch(
+            () => new Set(),
+          ),
+        ]);
+        const byId = new Map();
+        for (const e of [...anyKind, ...kinded]) if (!byId.has(e.id)) byId.set(e.id, e);
+        const events = new Set(byId.values());
 
         for (const event of events) {
           const currentEvents = retryResults.get(pubkey) || [];
@@ -3605,13 +3627,17 @@ class NostrService {
 
       try {
         // Any signed event proves the key is in use, so ask for every kind
-        // first. Only if that comes back empty retry with the explicit kind
-        // list, since a few relays handle kind-less filters poorly and an
-        // empty result is what produces a false zombie.
+        // — and, concurrently, with the explicit kind list, then merge. Some
+        // relays (purplepag.es is one of ours) reject kind-less filters
+        // outright, so evidence held only there is invisible to the first
+        // query, and older events elsewhere would otherwise hide it. Running
+        // both at once costs no extra latency over running one.
         const base = { authors: [pubkey], limit };
-        const anyKind = await runOnce(base);
-        if (anyKind.length > 0) return anyKind;
-        return await runOnce({ ...base, kinds: LIVENESS_KINDS });
+        const [anyKind, kinded] = await Promise.all([
+          runOnce(base),
+          runOnce({ ...base, kinds: LIVENESS_KINDS }),
+        ]);
+        return mergeNewest(anyKind, kinded, limit);
       } finally {
         releaseTrackedRelays();
       }
