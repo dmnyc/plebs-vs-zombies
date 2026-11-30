@@ -555,7 +555,8 @@ class ScoutService {
 
       try {
         const filter = {
-          kinds: [0, 1, 3, 6, 7, 9735], // Original Scout Mode kinds
+          // No `kinds`: any signed event proves the key is in use (bio or
+          // list edits, articles, reactions...) — same rule as the hunt.
           authors: batch,
           limit: limit * batch.length,
           since: Math.floor(Date.now() / 1000) - 120 * 24 * 60 * 60, // 120 days
@@ -693,7 +694,6 @@ class ScoutService {
 
         try {
           const filter = {
-            kinds: [0, 1, 3, 6, 7, 9735],
             authors: userBatch,
             limit: limit * userBatch.length,
             since: Math.floor(Date.now() / 1000) - 120 * 24 * 60 * 60,

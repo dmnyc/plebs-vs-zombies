@@ -29,6 +29,13 @@ const LIVENESS_KINDS = [
   30000, 30001, 30002, 30003, 30008, 30009, 30017, 30018, 30023, 30024, 30078,
   30311, 30315, 30402, 30617, 30618, 31922, 31923, 31924, 31925, 31989, 31990,
   34235, 34550,
+  // Beyond the core set: other kinds a real account signs that relays keep.
+  // Only the fallback for relays that mishandle kind-less filters, so it can
+  // afford to be generous — but never list kinds the user doesn't sign
+  // (9735/7000-series results, 1059 gift wraps) or ephemeral kinds.
+  2, 9, 10, 11, 12, 21, 22, 43, 44, 1018, 1222, 1244, 9021,
+  9041, 10005, 10006, 10007, 10009, 10012, 10050, 10063, 30004, 30005, 30015,
+  30030, 30063, 30818, 31890,
 ];
 
 // Reference counts of concurrent activity lookups per non-default relay.
@@ -2006,22 +2013,30 @@ class NostrService {
       }
 
       try {
+        // No `kinds`: any signed event proves the key is in use. Only when
+        // that comes back empty retry with the explicit kind list, for
+        // relays that mishandle kind-less filters.
         const individualFilter = {
-          kinds: LIVENESS_KINDS,
           authors: [pubkey],
           limit: 500, // Very high limit for individual search
           // No time limit - search all time
         };
 
-        const events = await Promise.race([
-          this.ndk.fetchEvents(individualFilter, {}, this.relaySetFor()),
-          new Promise((_, reject) =>
-            setTimeout(
-              () => reject(new Error("Individual search timeout")),
-              15000,
+        const search = (filter) =>
+          Promise.race([
+            this.ndk.fetchEvents(filter, {}, this.relaySetFor()),
+            new Promise((_, reject) =>
+              setTimeout(
+                () => reject(new Error("Individual search timeout")),
+                15000,
+              ),
             ),
-          ),
-        ]);
+          ]);
+
+        let events = await search(individualFilter);
+        if (events.size === 0) {
+          events = await search({ ...individualFilter, kinds: LIVENESS_KINDS });
+        }
 
         for (const event of events) {
           const currentEvents = retryResults.get(pubkey) || [];
@@ -3524,14 +3539,6 @@ class NostrService {
   }
 
   async fetchUserActivitySingle(pubkey, relays, limit = 5) {
-    const filter = {
-      kinds: LIVENESS_KINDS,
-      authors: [pubkey],
-      limit: limit,
-    };
-
-    const events = [];
-
     try {
       // Use the main NDK instance with per-user relay URLs
       //
@@ -3555,13 +3562,6 @@ class NostrService {
         activityRelayUses.set(key, (activityRelayUses.get(key) || 0) + 1);
       }
 
-      const subOpts = { closeOnEose: true };
-      if (relays && relays.length > 0) {
-        subOpts.relayUrls = relays;
-      }
-
-      const subscription = this.ndk.subscribe(filter, subOpts);
-
       const releaseTrackedRelays = () => {
         for (const key of tracked) {
           const uses = (activityRelayUses.get(key) || 0) - 1;
@@ -3578,33 +3578,43 @@ class NostrService {
         }
       };
 
-      return new Promise((resolve) => {
-        const timeout = setTimeout(() => {
-          subscription.stop();
-          releaseTrackedRelays();
-          events.sort((a, b) => b.created_at - a.created_at);
-          resolve(events.slice(0, limit));
-        }, 10000); // 10 second timeout
+      const subOpts = { closeOnEose: true };
+      if (relays && relays.length > 0) {
+        subOpts.relayUrls = relays;
+      }
 
-        subscription.on("event", (event) => {
-          events.push(event);
+      const runOnce = (filter) =>
+        new Promise((resolve) => {
+          const events = [];
+          const subscription = this.ndk.subscribe(filter, subOpts);
+          const finish = () => {
+            clearTimeout(timeout);
+            try {
+              subscription.stop();
+            } catch (_) {}
+            events.sort((a, b) => b.created_at - a.created_at);
+            resolve(events.slice(0, limit));
+          };
+          const timeout = setTimeout(finish, 10000); // 10 second timeout
+          subscription.on("event", (event) => {
+            events.push(event);
+          });
+          subscription.on("eose", finish);
+          subscription.on("error", finish);
         });
 
-        subscription.on("eose", () => {
-          clearTimeout(timeout);
-          subscription.stop();
-          releaseTrackedRelays();
-          events.sort((a, b) => b.created_at - a.created_at);
-          resolve(events.slice(0, limit));
-        });
-
-        subscription.on("error", () => {
-          clearTimeout(timeout);
-          subscription.stop();
-          releaseTrackedRelays();
-          resolve(events);
-        });
-      });
+      try {
+        // Any signed event proves the key is in use, so ask for every kind
+        // first. Only if that comes back empty retry with the explicit kind
+        // list, since a few relays handle kind-less filters poorly and an
+        // empty result is what produces a false zombie.
+        const base = { authors: [pubkey], limit };
+        const anyKind = await runOnce(base);
+        if (anyKind.length > 0) return anyKind;
+        return await runOnce({ ...base, kinds: LIVENESS_KINDS });
+      } finally {
+        releaseTrackedRelays();
+      }
     } catch (error) {
       console.warn(
         `Single user fetch failed for ${pubkey.substring(0, 8)}...:`,
