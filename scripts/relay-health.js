@@ -21,11 +21,11 @@
  *
  * CAVEAT: this probes from one vantage point using the `ws` client. It sends
  * the site's Origin header (handshake drops without one were the main source
- * of false DEADs — nostr.wine still shows this), but a DEAD verdict is still
- * only a signal to cross-check in a browser, not proof. Real infrastructure
- * failures look different: ECONNREFUSED / ENOTFOUND (host actually down or
- * DNS gone) survive any re-test. Confirmed-dead relays (damus, nos.lol,
- * nostr.mom, nostr.band, e.nos.lol, nostr.mother.net, fmt.wiz) were removed
+ * of false DEADs), but a DEAD verdict is still only a signal to cross-check
+ * in a browser, not proof. Real infrastructure failures look different:
+ * ECONNREFUSED / ENOTFOUND (host actually down or DNS gone) survive any
+ * re-test. Confirmed-dead or auth-gated relays (damus, nos.lol, nostr.mom,
+ * nostr.band, e.nos.lol, nostr.mother.net, fmt.wiz, nostr.wine) were removed
  * from the shipped lists and from candidates.
  */
 import WebSocket from "ws";
@@ -33,9 +33,11 @@ import WebSocket from "ws";
 const LISTS = {
   "in-app defaults (nostrService.this.relays)": [
     "wss://relay.primal.net",
-    "wss://nostr.wine",
     "wss://purplepag.es",
     "wss://relay.nos.social",
+    "wss://relay.ditto.pub",
+    "wss://relay.nostr.net",
+    "wss://soloco.nl",
   ],
   "standalone zombiecheck (public/zombiecheck.html RELAYS)": [
     "wss://relay.primal.net",
@@ -45,9 +47,11 @@ const LISTS = {
   ],
   "scout scan (scoutService.defaultRelays)": [
     "wss://relay.primal.net",
-    "wss://nostr.wine",
     "wss://purplepag.es",
     "wss://relay.snort.social",
+    "wss://relay.ditto.pub",
+    "wss://relay.nostr.net",
+    "wss://soloco.nl",
   ],
   "scout archival (scoutService.archivalRelays)": [
     "wss://relay.nostr.net",
@@ -68,6 +72,7 @@ const LISTS = {
     "wss://soloco.nl",
     "wss://atlas.nostr.land",
     "wss://relay.ditto.pub",
+    "wss://relay.nostr.net",
   ],
   "profile-fallback rung (vertexRelayService / zombiecheck fetchVertexProfile)": [
     "wss://relay.vertexlab.io",

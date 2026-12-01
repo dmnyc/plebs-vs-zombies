@@ -16,9 +16,11 @@ class RelayConfigSettings {
     // Default relays
     this.defaultRelays = [
       "wss://relay.primal.net",
-      "wss://nostr.wine",
       "wss://purplepag.es",
       "wss://relay.nos.social",
+      "wss://relay.ditto.pub",
+      "wss://relay.nostr.net",
+      "wss://soloco.nl",
     ];
 
     // Default settings

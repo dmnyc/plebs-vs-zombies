@@ -18,9 +18,11 @@ class ScoutService {
     // relay-health sweep (ECONNREFUSED / ENOTFOUND / 301) — dead.
     this.defaultRelays = [
       "wss://relay.primal.net",
-      "wss://nostr.wine",
       "wss://purplepag.es",
       "wss://relay.snort.social",
+      "wss://relay.ditto.pub",
+      "wss://relay.nostr.net",
+      "wss://soloco.nl",
     ];
   }
 
@@ -646,7 +648,9 @@ class ScoutService {
     // Only use well-known, reliable relays for retry to avoid connection failures
     const reliableRelays = [
       "wss://relay.primal.net",
-      "wss://nostr.wine",
+      "wss://relay.ditto.pub",
+      "wss://relay.nostr.net",
+      "wss://soloco.nl",
     ];
 
     console.log(
