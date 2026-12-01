@@ -78,6 +78,7 @@ const DEEP_SCAN_RELAYS = [
   "wss://soloco.nl",
   "wss://atlas.nostr.land",
   "wss://relay.ditto.pub",
+  "wss://relay.nostr.net",
 ];
 
 function isRelayConnected(relay) {
@@ -96,10 +97,12 @@ class NostrService {
     this.ownEvents = new Map();
     this.relays = [
       "wss://relay.primal.net",
-      "wss://nostr.wine",
       "wss://purplepag.es",
       "wss://relay.nos.social",
-      // Removed problematic relays: relay.nostrich.de, relay.current.fyi, nostr.mutinywallet.com, relay.snort.social
+      "wss://relay.ditto.pub",
+      "wss://relay.nostr.net",
+      "wss://soloco.nl",
+      // Removed problematic relays: relay.nostrich.de, relay.current.fyi, nostr.mutinywallet.com, relay.snort.social, nostr.wine
       // Removed dead relays (relay-health findings, cross-checked): relay.damus.io, nos.lol
     ];
 

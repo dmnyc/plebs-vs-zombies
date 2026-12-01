@@ -432,7 +432,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
     // pruned them — an account that looks years-dead on the defaults sometimes
     // has recent activity only here, which would otherwise read as a false
     // zombie. Read-open at the time of writing; curated list, extend as needed.
-    const DEEP_RELAYS = ['wss://soloco.nl', 'wss://atlas.nostr.land', 'wss://relay.ditto.pub'];
+    const DEEP_RELAYS = ['wss://soloco.nl', 'wss://atlas.nostr.land', 'wss://relay.ditto.pub', 'wss://relay.nostr.net'];
     const ALIVE_DAYS = 60;        // inside this band the verdict can't change, so stop early
 
     function newestDays(events) {
