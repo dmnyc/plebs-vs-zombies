@@ -1,6 +1,6 @@
 <template>
   <div class="card">
-    <div class="flex items-center justify-between mb-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
       <h3 class="text-xl font-semibold text-gray-100">
         Remote Signer <span class="text-gray-500 font-normal">· NIP-46</span>
       </h3>
@@ -26,12 +26,12 @@
         </div>
       </div>
 
-      <div class="mt-4 flex items-center justify-between gap-3">
+      <div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p class="text-gray-500 text-sm">Your bunker handles all signing requests</p>
         <button
           @click="disconnect"
           :disabled="disconnecting"
-          class="btn-danger btn-sm shrink-0"
+          class="btn-danger btn-sm shrink-0 self-start sm:self-auto"
         >
           {{ disconnecting ? 'Disconnecting…' : 'Disconnect' }}
         </button>
@@ -43,11 +43,11 @@
       <!-- Reconnect Saved Connection -->
       <div v-if="hasSavedConnection" class="rounded-xl border border-zombie-green/30 bg-zombie-green/10 p-4">
         <div class="flex items-center justify-between gap-3 flex-wrap">
-          <div>
+          <div class="min-w-0">
             <h4 class="text-zombie-green font-medium mb-0.5">Saved connection available</h4>
             <p class="text-sm text-gray-400">Reconnect your previously authorized bunker</p>
           </div>
-          <div class="flex gap-2 shrink-0">
+          <div class="flex flex-wrap gap-2 shrink-0">
             <button
               @click="deleteSavedConnection"
               :disabled="reconnecting || deleting"
@@ -135,7 +135,7 @@
             v-if="!generatedConnectionString"
             @click="generateConnectionString"
             :disabled="generatingString"
-            class="btn-primary"
+            class="btn-primary w-full sm:w-auto"
           >
             {{ generatingString ? 'Generating…' : 'Generate Connection String' }}
           </button>
@@ -144,10 +144,10 @@
           <div v-if="generatedConnectionString" class="space-y-4">
             <!-- QR Code Display -->
             <div class="flex justify-center">
-              <div class="bg-white p-4 rounded-xl shadow-[0_0_0_1px_rgba(92,219,92,0.3),0_0_32px_rgba(92,219,92,0.15)]">
+              <div class="bg-white p-3 sm:p-4 rounded-xl shadow-[0_0_0_1px_rgba(92,219,92,0.3),0_0_32px_rgba(92,219,92,0.15)] max-w-full">
                 <div
                   ref="qrCode"
-                  class="w-56 h-56 flex items-center justify-center"
+                  class="w-44 h-44 sm:w-56 sm:h-56 flex items-center justify-center"
                 >
                   <!-- QR code will be inserted here -->
                 </div>
@@ -155,8 +155,8 @@
             </div>
 
             <!-- Connection String -->
-            <div class="bg-black/20 rounded-xl p-4 border border-white/10">
-              <div class="flex items-center justify-between mb-2 gap-2">
+            <div class="bg-black/20 rounded-xl p-3.5 sm:p-4 border border-white/10">
+              <div class="flex flex-wrap items-center justify-between mb-2 gap-2">
                 <p class="text-sm text-gray-400">Or copy connection string</p>
                 <div class="flex items-center gap-2 shrink-0">
                   <button

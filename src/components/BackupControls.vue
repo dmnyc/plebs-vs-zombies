@@ -45,7 +45,7 @@
     
     <div v-else>
       <div class="mb-6">
-        <div class="flex justify-between items-center mb-2">
+        <div class="flex flex-wrap justify-between items-center gap-1 mb-2">
           <span class="text-gray-300">Last backup:</span>
           <span v-if="latestBackup" class="font-bold">{{ formatDate(latestBackup.createdAt) }}</span>
           <span v-else class="text-gray-400">Never</span>
@@ -56,11 +56,11 @@
           <div v-if="latestBackup.notes" class="mt-1">Notes: {{ latestBackup.notes }}</div>
         </div>
         
-        <div class="flex gap-3">
+        <div class="flex flex-col sm:flex-row gap-3">
           <button @click="createBackup" class="btn-primary flex-grow" :disabled="loading">
             Create New Backup
           </button>
-          <button v-if="latestBackup" @click="exportBackup(latestBackup)" class="btn-secondary">
+          <button v-if="latestBackup" @click="exportBackup(latestBackup)" class="btn-secondary shrink-0">
             Export
           </button>
         </div>

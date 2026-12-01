@@ -12,7 +12,7 @@
           backups, this needs no backup made in advance. Scans are read-only:
           nothing is published until you review the change and confirm.
         </p>
-        <div class="mt-2 flex items-center justify-between gap-3">
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           <p class="text-sm text-gray-300">
             Follows the
             <a
@@ -61,7 +61,7 @@
         >
           <span aria-hidden="true">{{ banner.tone === "success" ? "✅" : "✗" }}</span>
           <span class="min-w-0 flex-1">{{ banner.text }}</span>
-          <button type="button" class="text-xs underline" @click="banner = null">
+          <button type="button" class="text-xs underline shrink-0" @click="banner = null">
             Dismiss
           </button>
         </div>
@@ -98,9 +98,9 @@
 
         <div v-if="usesRemoteSigner()" class="mt-4 flex items-start gap-2 rounded-lg border border-gray-700 p-3 text-xs text-gray-400">
           <span aria-hidden="true">ℹ️</span>
-          You're signed in with a remote signer. Lists over 64 KB, like a mute list
+          <span>You're signed in with a remote signer. Lists over 64 KB, like a mute list
           with many private items or a big follow list, can't be decrypted or
-          restored through NIP-46. Use a browser extension (NIP-07) for those.
+          restored through NIP-46. Use a browser extension or built-in client signer (NIP-07) for those.</span>
         </div>
         <div v-if="!canRestore()" class="mt-4 flex items-start gap-2 rounded-lg border border-gray-700 p-3 text-xs text-gray-400">
           <span aria-hidden="true">ℹ️</span>

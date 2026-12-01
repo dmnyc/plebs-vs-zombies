@@ -121,8 +121,14 @@ export default {
 .glide-tabs {
   position: relative;
   display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   margin-bottom: 1.5rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.glide-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .glide-tab {
@@ -136,8 +142,15 @@ export default {
   border: 0;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   transition: color 0.2s ease, transform 0.2s ease;
   outline: none;
+}
+@media (max-width: 639px) {
+  .glide-tab {
+    padding: 0.65rem 0.85rem;
+    font-size: 0.9rem;
+  }
 }
 .glide-tab:hover {
   color: #e5e7eb;

@@ -48,14 +48,14 @@
            html2canvas capture of it — doesn't include them. -->
       <div
         ref="resultCard"
-        class="rounded-2xl border-2 p-6"
+        class="rounded-2xl border-2 p-4 sm:p-6"
         :class="result.borderClass"
       >
-        <div class="flex items-center gap-4 mb-4">
+        <div class="flex items-center gap-3 sm:gap-4 mb-4">
           <img
             :src="result.profile.picture || '/default-avatar.svg'"
             :alt="result.displayName"
-            class="w-14 h-14 rounded-full object-cover bg-gray-700 flex-shrink-0"
+            class="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover bg-gray-700 flex-shrink-0"
             @error="onAvatarError"
           />
           <div class="min-w-0 flex-1">
@@ -103,11 +103,11 @@
            Blossom, and hand the user a finished note / download / link.
            Share as Note is for signed-in users; everyone else gets the
            copy-and-post-yourself path. -->
-      <div class="mt-4 grid grid-cols-2 gap-2">
+      <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
         <button
           @click="shareAsNote"
           :disabled="shareBusy || !canPublishNotes"
-          class="btn-primary rounded-lg px-4 py-2 flex items-center justify-center gap-2"
+          class="btn-primary rounded-lg px-3 sm:px-4 py-2.5 text-sm flex items-center justify-center gap-2"
           :class="{ 'opacity-50 cursor-not-allowed': shareBusy || !canPublishNotes }"
         >
           <span v-if="shareBusy" class="spinner-sm inline-block"></span>
@@ -116,7 +116,7 @@
         <button
           @click="copyNoteText"
           :disabled="shareBusy"
-          class="rounded-lg px-4 py-2 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors"
+          class="rounded-lg px-3 sm:px-4 py-2.5 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors"
           :class="{ 'opacity-50 cursor-not-allowed': shareBusy }"
         >
           {{ copiedNoteText ? '✅ Copied!' : '📋 Copy Note Text' }}
@@ -124,7 +124,7 @@
         <button
           @click="downloadImage"
           :disabled="shareBusy"
-          class="rounded-lg px-4 py-2 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors"
+          class="rounded-lg px-3 sm:px-4 py-2.5 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors"
           :class="{ 'opacity-50 cursor-not-allowed': shareBusy }"
         >
           ⬇️ Download Image
@@ -132,7 +132,7 @@
         <button
           @click="copyImageLink"
           :disabled="shareBusy"
-          class="rounded-lg px-4 py-2 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors"
+          class="rounded-lg px-3 sm:px-4 py-2.5 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors"
           :class="{ 'opacity-50 cursor-not-allowed': shareBusy }"
         >
           {{ copiedImageLink ? '✅ Link Copied!' : '🔗 Copy Image Link' }}
@@ -171,16 +171,16 @@
 
       <!-- Copyable deep link straight back to this exact check (the route
            auto-runs it on load) -->
-      <div class="mt-4 flex items-center gap-2">
+      <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-2">
         <input
           :value="directLink"
           readonly
-          class="input flex-1 px-3 py-2 text-xs font-mono text-gray-400"
+          class="input flex-1 min-w-0 px-3 py-2 text-xs font-mono text-gray-400"
           @focus="$event.target.select()"
         />
         <button
           @click="copyDirectLink"
-          class="rounded-lg px-3 py-2 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors whitespace-nowrap"
+          class="shrink-0 rounded-lg px-3 py-2 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors whitespace-nowrap"
         >
           {{ copiedDirectLink ? '✅ Copied!' : '🔗 Copy Link' }}
         </button>

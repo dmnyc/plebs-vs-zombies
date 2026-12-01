@@ -36,15 +36,15 @@
                   v-model.number="dateRangeMin"
                   min="0"
                   placeholder="Min"
-                  class="input w-full text-sm"
+                  class="input w-full min-w-0 text-sm"
                 />
-                <span class="text-gray-500">to</span>
+                <span class="text-gray-500 shrink-0">to</span>
                 <input
                   type="number"
                   v-model.number="dateRangeMax"
                   min="0"
                   placeholder="Max"
-                  class="input w-full text-sm"
+                  class="input w-full min-w-0 text-sm"
                 />
               </div>
               <p class="text-xs text-gray-500 mt-1">
@@ -153,18 +153,18 @@
       
       <div class="xl:col-span-2 lg:col-span-1">
         <!-- Scanning Progress Display -->
-        <div v-if="scanning" class="card mb-6 p-6 animate-fade-up">
+        <div v-if="scanning" class="card mb-6 p-4 sm:p-6 animate-fade-up">
           <div class="flex flex-col">
-            <h3 class="text-xl mb-4 text-center flex items-center justify-center gap-2">
+            <h3 class="text-xl mb-4 text-center flex items-center justify-center gap-2 flex-wrap">
               <span class="animate-lurch text-2xl">🧟</span>
               <span>Scanning for Zombies...</span>
             </h3>
 
             <!-- Progress Bar -->
             <div class="mb-6">
-              <div class="flex justify-between text-sm text-gray-400 mb-2">
+              <div class="flex justify-between text-sm text-gray-400 mb-2 gap-2">
                 <span class="truncate">{{ scanProgress.stage || 'Initializing...' }}</span>
-                <span class="flex-shrink-0 ml-2">{{ scanProgress.processed || 0 }} / {{ scanProgress.total || 0 }}</span>
+                <span class="flex-shrink-0">{{ scanProgress.processed || 0 }} / {{ scanProgress.total || 0 }}</span>
               </div>
               <div class="w-full bg-gray-700 rounded-full h-3">
                 <div
@@ -176,7 +176,7 @@
             
             <!-- Current Processing Info -->
             <div class="flex flex-col justify-center space-y-4 mb-6">
-              <div class="text-sm text-gray-300 break-all text-center h-10 flex items-center justify-center">
+              <div class="text-sm text-gray-300 break-all text-center min-h-[2.5rem] flex items-center justify-center">
                 <span v-if="scanProgress.currentNpub">
                   <span class="text-gray-400">Processing: </span>
                   <span class="font-mono text-xs sm:text-sm">{{ formatPubkeyForProgress(scanProgress.currentNpub) }}</span>
@@ -218,14 +218,14 @@
           </div>
         </div>
         
-        <div v-else-if="purging" class="card mb-6 p-8 text-center">
+        <div v-else-if="purging" class="card mb-6 p-5 sm:p-8 text-center">
           <h3 class="section-title">Purging Zombies...</h3>
           <div class="spinner-lg mb-4"></div>
           <p class="text-gray-300">Please wait while we purge the selected zombies.</p>
-          <p class="text-gray-400 mt-2">This process requires signing an event with your Nostr extension.</p>
+          <p class="text-gray-400 mt-2">This process requires signing an event with your Nostr signer.</p>
         </div>
 
-        <div v-else-if="purgeSuccess" class="card mb-6 p-8 text-center animate-scale-in">
+        <div v-else-if="purgeSuccess" class="card mb-6 p-5 sm:p-8 text-center animate-scale-in">
           <h3 v-if="isNuclearPurge" class="text-xl mb-4 text-yellow-400">☢️ NUCLEAR STRIKE COMPLETE! ☢️</h3>
           <h3 v-else class="text-xl mb-4 text-zombie-green">Zombies Successfully Purged!</h3>
 
@@ -249,7 +249,7 @@
           </button>
         </div>
         
-        <div v-else-if="scanComplete && !zombiesFiltered.length" class="card p-8 text-center">
+        <div v-else-if="scanComplete && !zombiesFiltered.length" class="card p-5 sm:p-8 text-center">
           <h3 class="section-title">No Zombies Found</h3>
           <div class="text-6xl mb-4">🧠</div>
           <p class="text-gray-300">
@@ -273,11 +273,11 @@
           />
         </div>
         
-        <div v-else class="card p-8 text-center animate-fade-up">
+        <div v-else class="card p-5 sm:p-8 text-center animate-fade-up">
           <h3 class="section-title">Ready to Hunt?</h3>
           <div class="text-6xl mb-4 animate-lurch inline-block">🧟</div>
           <p class="text-gray-300">
-            Use the controls on the left to scan for dormant follows.
+            Use the hunt controls to scan for dormant follows.
           </p>
           <p class="text-gray-400 mt-2">
             We recommend using smaller batches for safer zombie hunting.

@@ -7,7 +7,7 @@
         <span>🧟‍♂️</span>
         <span>⚡</span>
       </div>
-      <h2 class="page-title text-4xl !mb-2">The Resurrector</h2>
+      <h2 class="page-title text-3xl sm:text-4xl !mb-2">The Resurrector</h2>
       <p class="text-gray-300">
         Bring your deleted Nostr profile back to life!
       </p>
@@ -17,7 +17,7 @@
     <div class="card-info mb-6">
       <div class="flex items-start gap-3">
         <div class="text-2xl">💡</div>
-        <div class="flex-1">
+        <div class="flex-1 min-w-0">
           <h3 class="text-lg font-medium text-yellow-400 mb-2">How It Works</h3>
           <p class="text-sm text-gray-300 mb-3">
             Nostr accounts are "deleted" by setting a <code class="bg-gray-900 px-1 rounded text-yellow-300">"deleted": true</code>
@@ -43,7 +43,7 @@
 
     <!-- Scan Section -->
     <div class="card mb-6">
-      <h2 class="text-2xl font-bold mb-4">Step 1: Choose Profile</h2>
+      <h2 class="text-xl sm:text-2xl font-bold mb-4">Step 1: Choose Profile</h2>
 
       <!-- Scan Mode Selection -->
       <div class="space-y-3 mb-4">
@@ -54,7 +54,7 @@
             value="self"
             class="mt-1"
           />
-          <div class="flex-1">
+          <div class="flex-1 min-w-0">
             <div class="font-medium text-green-400">My Profile</div>
             <div class="text-sm text-gray-400">Check and resurrect your own profile</div>
           </div>
@@ -67,7 +67,7 @@
             value="other"
             class="mt-1"
           />
-          <div class="flex-1">
+          <div class="flex-1 min-w-0">
             <div class="font-medium text-blue-400">Another Profile (npub)</div>
             <div class="text-sm text-gray-400">Read-only check - can't resurrect</div>
           </div>
@@ -89,7 +89,7 @@
 
     <!-- Action Section -->
     <div class="card mb-6">
-      <h2 class="text-2xl font-bold mb-4">Step 2: {{ scanMode === 'other' ? 'Check Profile' : 'Check or Resurrect Profile' }}</h2>
+      <h2 class="text-xl sm:text-2xl font-bold mb-4">Step 2: {{ scanMode === 'other' ? 'Check Profile' : 'Check or Resurrect Profile' }}</h2>
 
       <div class="bg-yellow-900/10 border border-yellow-600/20 p-3 rounded-lg mb-4">
         <p class="text-sm text-gray-400">
@@ -99,11 +99,11 @@
         </p>
       </div>
 
-      <div class="flex gap-3 flex-wrap">
+      <div class="flex flex-col sm:flex-row gap-3 sm:flex-wrap">
         <button
           @click="scanProfile"
           :disabled="isScanning || (scanMode === 'other' && !npubInput)"
-          class="btn-primary btn-lg px-8 py-4"
+          class="btn-primary btn-lg w-full sm:w-auto"
           :class="{'opacity-50 cursor-not-allowed': isScanning || (scanMode === 'other' && !npubInput)}"
         >
           <span v-if="isScanning">🔍 Checking...</span>
@@ -114,7 +114,7 @@
           v-if="scanMode === 'self'"
           @click="forceResurrection"
           :disabled="isResurrecting"
-          class="btn-warn btn-lg px-8 py-4"
+          class="btn-warn btn-lg w-full sm:w-auto"
           :class="{'opacity-50 cursor-not-allowed': isResurrecting}"
         >
           <span v-if="isResurrecting">⚡ Resurrecting...</span>
@@ -124,7 +124,7 @@
         <button
           v-if="logs.length > 0"
           @click="clearLogs"
-          class="btn-secondary"
+          class="btn-secondary w-full sm:w-auto"
         >
           🗑️ Clear Logs
         </button>
@@ -133,7 +133,7 @@
 
     <!-- Results Section -->
     <div v-if="deletedProfiles.length > 0" class="card-danger mb-6">
-      <h2 class="text-2xl font-bold mb-4 text-red-400">⚠️ Deleted Profile Found!</h2>
+      <h2 class="text-xl sm:text-2xl font-bold mb-4 text-red-400">⚠️ Deleted Profile Found!</h2>
 
       <div v-if="scanMode === 'other'" class="bg-yellow-900/30 border border-yellow-600/50 p-3 rounded-lg mb-4">
         <p class="text-sm text-yellow-400">
@@ -148,8 +148,8 @@
           class="bg-gray-800 p-4 rounded-lg border border-gray-700"
         >
           <div class="flex items-start justify-between mb-3">
-            <div>
-              <div class="font-mono text-sm text-gray-400">
+            <div class="min-w-0">
+              <div class="font-mono text-sm text-gray-400 break-all">
                 Event ID: {{ formatEventId(profile.eventId) }}
               </div>
               <div class="text-xs text-gray-500">
@@ -187,7 +187,7 @@
     <div v-else-if="hasScanned && deletedProfiles.length === 0" class="card-success mb-6">
       <div class="flex items-center gap-3">
         <div class="text-3xl">✅</div>
-        <div class="flex-1">
+        <div class="flex-1 min-w-0">
           <h3 class="text-lg font-medium text-green-400">{{ scanMode === 'other' ? 'This Profile Looks Healthy!' : 'Your Profile Looks Healthy!' }}</h3>
           <p class="text-sm text-gray-300">No deleted profiles found.</p>
         </div>
@@ -207,7 +207,7 @@
           </p>
 
           <!-- Advanced Tool Buttons -->
-          <div class="flex gap-3 flex-wrap mb-3">
+          <div class="flex gap-2.5 sm:gap-3 flex-wrap mb-3">
             <button
               @click="scanProfile"
               :disabled="isScanning || isResurrecting || isRunningAdvancedTool"
@@ -274,8 +274,8 @@
             'text-yellow-400': log.type === 'warning'
           }"
         >
-          <span class="text-gray-500">{{ log.timestamp }}</span>
-          <span>{{ log.message }}</span>
+          <span class="text-gray-500 shrink-0">{{ log.timestamp }}</span>
+          <span class="min-w-0 break-words">{{ log.message }}</span>
         </div>
       </div>
     </div>
@@ -290,7 +290,7 @@
         </p>
         <p>
           <strong class="text-yellow-400">Q: Is this safe?</strong><br>
-          Yes! The Resurrector uses your browser extension to sign events securely. Your private key never leaves your extension.
+          Yes! The Resurrector uses your connected Nostr signer to sign events securely. Your private key never leaves your signer.
         </p>
         <p>
           <strong class="text-yellow-400">Q: What's "Keep Profile Mode"?</strong><br>

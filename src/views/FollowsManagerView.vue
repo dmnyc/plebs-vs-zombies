@@ -83,18 +83,18 @@
       <!-- Follow List Display -->
       <div class="lg:col-span-2">
         <div class="card">
-          <div class="flex justify-between items-center mb-4">
-            <h3 class="text-xl">Your Follows</h3>
+          <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4">
+            <h3 class="text-xl shrink-0">Your Follows</h3>
             
-            <div class="flex gap-2">
+            <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
               <input 
                 type="text" 
                 v-model="searchQuery" 
                 placeholder="Search..." 
-                class="input"
+                class="input flex-1 min-w-0"
               />
               
-              <select v-model="sortOption" class="input">
+              <select v-model="sortOption" class="input sm:w-auto">
                 <option value="recent">Recently Added</option>
                 <option value="name">By Name</option>
                 <option value="npub">By NPUB</option>
@@ -119,9 +119,9 @@
           <div v-else class="space-y-3">
             <!-- Profile Loading Progress -->
             <div v-if="profilesLoading" class="mb-4 p-3 bg-gray-800 rounded-lg border border-gray-600">
-              <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center justify-between gap-2 mb-2">
                 <span class="text-sm font-medium text-gray-300">Loading profile data...</span>
-                <span class="text-xs text-gray-400">{{ totalProfilesToLoad }} profiles</span>
+                <span class="text-xs text-gray-400 shrink-0">{{ totalProfilesToLoad }} profiles</span>
               </div>
               <div class="w-full bg-gray-700 rounded-full h-2 mb-2">
                 <div 
@@ -129,7 +129,7 @@
                   :style="{ width: totalBatches > 0 ? (currentBatch / totalBatches * 100) + '%' : '0%' }"
                 ></div>
               </div>
-              <div class="flex justify-between text-xs text-gray-500">
+              <div class="flex flex-wrap justify-between gap-2 text-xs text-gray-500">
                 <span>Batch {{ currentBatch }} of {{ totalBatches }}</span>
                 <span>{{ profilesLoaded }} users processed</span>
               </div>
@@ -139,27 +139,27 @@
             </div>
             
             <!-- Pagination Controls -->
-            <div v-if="totalPages > 1" class="flex items-center justify-between pb-4 border-b border-gray-700">
+            <div v-if="totalPages > 1" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-gray-700">
               <div class="text-sm text-gray-400">
                 Showing {{ (currentPage - 1) * itemsPerPage + 1 }}-{{ Math.min(currentPage * itemsPerPage, filteredFollows.length) }} of {{ filteredFollows.length }}
               </div>
               
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <button 
                   @click="goToPage(currentPage - 1)"
                   :disabled="currentPage === 1"
-                  class="px-3 py-1 text-sm rounded transition-colors"
+                  class="px-3 py-1.5 text-sm rounded transition-colors"
                   :class="currentPage === 1 ? 'bg-gray-800 text-gray-500 cursor-not-allowed' : 'bg-gray-700 hover:bg-gray-600 text-gray-200'"
                 >
                   ← Prev
                 </button>
                 
-                <div class="flex items-center gap-1">
+                <div class="flex flex-wrap items-center gap-1">
                   <button
                     v-for="page in visiblePages"
                     :key="page"
                     @click="goToPage(page)"
-                    class="px-3 py-1 text-sm rounded transition-colors"
+                    class="px-2.5 sm:px-3 py-1.5 text-sm rounded transition-colors"
                     :class="page === currentPage ? 'bg-zombie-green text-white' : 'bg-gray-700 hover:bg-gray-600 text-gray-200'"
                   >
                     {{ page }}
@@ -169,7 +169,7 @@
                 <button 
                   @click="goToPage(currentPage + 1)"
                   :disabled="currentPage === totalPages"
-                  class="px-3 py-1 text-sm rounded transition-colors"
+                  class="px-3 py-1.5 text-sm rounded transition-colors"
                   :class="currentPage === totalPages ? 'bg-gray-800 text-gray-500 cursor-not-allowed' : 'bg-gray-700 hover:bg-gray-600 text-gray-200'"
                 >
                   Next →
@@ -177,19 +177,19 @@
               </div>
             </div>
 
-            <div class="space-y-3 max-h-[500px] overflow-y-auto pr-2">
+            <div class="space-y-3 max-h-[500px] overflow-y-auto pr-1 sm:pr-2">
               <div 
                 v-for="follow in paginatedFollows" 
                 :key="follow.pubkey" 
-                class="p-4 border border-gray-700 rounded-lg hover:bg-gray-800 transition-colors"
+                class="p-3 sm:p-4 border border-gray-700 rounded-lg hover:bg-gray-800 transition-colors"
               >
-                <div class="flex items-start gap-4">
+                <div class="flex items-start gap-3 sm:gap-4">
                   <!-- Avatar -->
                   <div class="flex-shrink-0">
                     <img 
                       :src="getAvatarUrl(follow.profile?.picture)" 
                       :alt="follow.profile?.display_name || follow.profile?.name || 'User'"
-                      class="w-12 h-12 rounded-full object-cover bg-gray-700 cursor-pointer hover:opacity-80 transition-opacity"
+                      class="w-10 h-10 sm:w-12 sm:h-12 rounded-full object-cover bg-gray-700 cursor-pointer hover:opacity-80 transition-opacity"
                       @error="handleAvatarError"
                       @click="openProfile(follow.pubkey)"
                       loading="lazy"
@@ -199,7 +199,7 @@
                   
                   <!-- Main Content -->
                   <div class="flex-1 min-w-0">
-                    <div class="flex items-start justify-between">
+                    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 sm:gap-3">
                       <div class="flex-1 min-w-0">
                         <!-- Name and Username -->
                         <div class="flex items-center gap-2 mb-1">
@@ -213,12 +213,12 @@
                         </div>
                         
                         <!-- Bio -->
-                        <p v-if="follow.profile?.about" class="text-gray-400 text-sm mb-2 line-clamp-2">
+                        <p v-if="follow.profile?.about" class="text-gray-400 text-sm mb-2 line-clamp-2 break-words">
                           {{ follow.profile.about }}
                         </p>
                         
                         <!-- NIP-05 -->
-                        <div v-if="follow.profile?.nip05" class="text-xs text-blue-400 mb-2">
+                        <div v-if="follow.profile?.nip05" class="text-xs text-blue-400 mb-2 truncate">
                           <span 
                             class="cursor-pointer hover:text-blue-300 transition-colors"
                             @click="openProfile(follow.pubkey)"
@@ -236,10 +236,10 @@
                       </div>
                       
                       <!-- Actions -->
-                      <div class="flex items-start gap-2 ml-4">
+                      <div class="flex flex-wrap items-center gap-2 shrink-0">
                         <button 
                           @click="openProfile(follow.pubkey)"
-                          class="text-sm px-3 py-1 bg-blue-900 hover:bg-blue-800 rounded transition-colors"
+                          class="text-xs sm:text-sm px-3 py-1.5 bg-blue-900 hover:bg-blue-800 rounded transition-colors whitespace-nowrap"
                           title="View Profile"
                         >
                           👤 Profile
@@ -247,7 +247,7 @@
                         
                         <button 
                           @click="removeFollow(follow.pubkey, $event)" 
-                          class="text-sm px-3 py-1 bg-red-900 hover:bg-red-800 rounded transition-colors"
+                          class="text-xs sm:text-sm px-3 py-1.5 bg-red-900 hover:bg-red-800 rounded transition-colors whitespace-nowrap"
                           title="Unfollow"
                           :disabled="follow.unfollowing"
                         >
@@ -272,9 +272,9 @@
     <Transition name="modal">
     <div
       v-if="successMessage"
-      class="fixed inset-0 flex items-center justify-center z-50 bg-black bg-opacity-75"
+      class="fixed inset-0 flex items-center justify-center z-50 bg-black bg-opacity-75 p-4"
     >
-      <div class="modal-panel card max-w-md mx-auto p-6">
+      <div class="modal-panel card max-w-md w-full mx-auto p-5 sm:p-6">
         <h3 class="text-xl mb-4 text-zombie-green">Success!</h3>
         <p class="text-gray-300 mb-6">{{ successMessage }}</p>
         <button @click="successMessage = ''" class="btn-primary w-full">
@@ -288,10 +288,10 @@
     <Transition name="modal">
     <div
       v-if="alertModal.show"
-      class="fixed inset-0 flex items-center justify-center z-50 bg-black bg-opacity-75"
+      class="fixed inset-0 flex items-center justify-center z-50 bg-black bg-opacity-75 p-4"
       @click.self="closeAlert"
     >
-      <div class="modal-panel card max-w-md mx-auto p-6">
+      <div class="modal-panel card max-w-md w-full mx-auto p-5 sm:p-6">
         <div class="flex items-center mb-4">
           <div 
             class="w-8 h-8 rounded-full flex items-center justify-center mr-3"

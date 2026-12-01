@@ -1,18 +1,18 @@
 <template>
-  <div class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50" @click.self="$emit('close')">
-    <div class="bg-gray-800 border border-gray-600 rounded-lg shadow-2xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+  <div class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-3 sm:p-4" @click.self="$emit('close')">
+    <div class="bg-gray-800 border border-gray-600 rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
       <!-- Header -->
-      <div class="p-6 border-b border-gray-700">
-        <div class="flex items-center justify-between">
-          <h2 v-if="isNuclearPurge" class="text-2xl font-bold text-yellow-400 flex items-center gap-2">
+      <div class="p-4 sm:p-6 border-b border-gray-700">
+        <div class="flex items-center justify-between gap-2">
+          <h2 v-if="isNuclearPurge" class="text-xl sm:text-2xl font-bold text-yellow-400 flex items-center gap-2">
             ☢️ NUCLEAR STRIKE COMPLETE! 
           </h2>
-          <h2 v-else class="text-2xl font-bold text-zombie-green flex items-center gap-2">
+          <h2 v-else class="text-xl sm:text-2xl font-bold text-zombie-green flex items-center gap-2">
             🎉 Zombie Purge Complete! 
           </h2>
           <button 
             @click="$emit('close')"
-            class="text-gray-400 hover:text-gray-200 text-2xl"
+            class="text-gray-400 hover:text-gray-200 text-2xl shrink-0"
           >
             ×
           </button>
@@ -20,7 +20,7 @@
       </div>
 
       <!-- Purge Stats -->
-      <div class="p-6 space-y-4">
+      <div class="p-4 sm:p-6 space-y-4">
         <!-- Victory Message -->
         <div class="text-center space-y-2">
           <div v-if="isNuclearPurge" class="text-4xl">☢️</div>
@@ -70,7 +70,7 @@
               <span class="text-lg font-bold text-zombie-green">{{ zombieScore }}%</span>
             </div>
             <!-- Visual Zombie Score™ bar -->
-            <div class="flex gap-1">
+            <div class="flex flex-wrap gap-1">
               <span 
                 v-for="(square, index) in scoreBarSquares" 
                 :key="index" 
@@ -91,7 +91,7 @@
           </div>
 
           <!-- Generated Message -->
-          <div class="bg-gray-800 border border-gray-600 rounded-lg p-4 mb-4">
+          <div class="bg-gray-800 border border-gray-600 rounded-lg p-3.5 sm:p-4 mb-4">
             <div class="text-sm font-mono leading-relaxed whitespace-pre-wrap break-words overflow-wrap-anywhere" v-html="formattedShareMessage"></div>
           </div>
           
@@ -121,7 +121,7 @@
           <!-- View the posted note on Nostr -->
           <div v-if="posted && postedNevent" class="mt-3 pt-3 border-t border-gray-700">
             <div class="text-xs text-gray-400 text-center mb-2">View your post on Nostr:</div>
-            <div class="flex items-center justify-center gap-4">
+            <div class="flex flex-wrap items-center justify-center gap-4">
               <a
                 v-for="client in nostrClients"
                 :key="client.name"
@@ -190,7 +190,7 @@
       </div>
 
       <!-- Footer -->
-      <div class="p-6 border-t border-gray-700 flex justify-between items-center">
+      <div class="p-4 sm:p-6 border-t border-gray-700 flex flex-wrap justify-between items-center gap-3">
         <div class="text-sm text-gray-400">
           Happy hunting! 🏹
         </div>
@@ -206,10 +206,10 @@
     <!-- Zap Modal -->
     <div 
       v-if="zapModal.show" 
-      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" 
+      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-3 sm:p-4" 
       @click="closeZapModal"
     >
-      <div class="bg-zombie-dark border border-gray-700 rounded-lg p-6 max-w-md w-full mx-4" @click.stop>
+      <div class="bg-zombie-dark border border-gray-700 rounded-lg p-4 sm:p-6 max-w-md w-full max-h-[90vh] overflow-y-auto" @click.stop>
         <div class="flex items-center justify-between mb-4">
           <h3 class="text-lg font-medium text-yellow-400 flex items-center gap-2">
             ⚡ Zap the Creator
@@ -227,12 +227,12 @@
         </p>
         
         <!-- QR Code -->
-        <div class="flex justify-center">
-          <div class="bg-white p-4 rounded-lg">
+        <div class="flex justify-center mb-4">
+          <div class="bg-white p-3 sm:p-4 rounded-lg">
             <img 
               :src="zapModal.qrCode" 
               alt="Lightning Address QR Code"
-              class="w-48 h-48"
+              class="w-40 h-40 sm:w-48 sm:h-48"
             />
           </div>
         </div>
@@ -241,12 +241,12 @@
         <div class="space-y-2">
           <div class="text-sm text-gray-400">Lightning Address:</div>
           <div class="flex items-center gap-2">
-            <code class="bg-gray-800 px-3 py-2 rounded text-yellow-400 text-sm flex-grow text-center">
+            <code class="bg-gray-800 px-3 py-2 rounded text-yellow-400 text-xs sm:text-sm flex-grow min-w-0 break-all text-center">
               {{ zapModal.lightningAddress }}
             </code>
             <button 
               @click="copyLightningAddress"
-              class="bg-gray-700 hover:bg-gray-600 px-2 py-2 rounded"
+              class="bg-gray-700 hover:bg-gray-600 px-2.5 py-2 rounded shrink-0"
               title="Copy Lightning Address"
             >
               📋
@@ -255,7 +255,7 @@
         </div>
         
         <!-- Action Buttons -->
-        <div class="flex gap-3 mt-6">
+        <div class="flex flex-col sm:flex-row gap-2.5 sm:gap-3 mt-6">
           <button 
             @click="zapOnNostr"
             class="btn-nostr flex-1 text-sm"

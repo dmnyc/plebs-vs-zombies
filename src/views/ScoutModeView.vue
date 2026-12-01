@@ -3,15 +3,15 @@
     <!-- Scout Mode Header -->
     <div class="card mb-6 bg-gradient-to-r from-yellow-900/20 to-orange-900/20 border-yellow-600/30 animate-fade-up">
       <!-- Header row with title and buttons -->
-      <div class="flex items-start justify-between gap-4 mb-3">
-        <div class="flex items-center gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-3">
+        <div class="flex items-center gap-3 min-w-0">
           <div class="text-3xl flex-shrink-0 animate-wobble-hover">👁️</div>
-          <h2 class="page-title text-yellow-400 !mb-0">Scout Mode</h2>
+          <h2 class="page-title text-yellow-400 !mb-0 truncate">Scout Mode</h2>
         </div>
-        <div class="flex items-center gap-3 flex-shrink-0">
+        <div class="flex items-center gap-3 sm:flex-shrink-0">
           <button 
             @click="showScoutNewUser" 
-            class="btn-secondary text-sm whitespace-nowrap"
+            class="btn-secondary text-sm w-full sm:w-auto whitespace-nowrap"
             :class="{'opacity-50 cursor-not-allowed': scanning}"
             :disabled="scanning"
           >
@@ -39,9 +39,9 @@
           </div>
         </div>
         <!-- Analyzing text with username and link -->
-        <div class="flex items-center gap-2 text-gray-400 min-w-0">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-gray-400 min-w-0">
           <span class="flex-shrink-0">Analyzing</span>
-          <span class="font-bold text-white truncate">{{ targetUsername || targetDisplay }}</span>
+          <span class="font-bold text-white truncate max-w-full">{{ targetUsername || targetDisplay }}</span>
           <a 
             :href="getNostrProfileUrl(scoutTarget.pubkey)" 
             target="_blank" 
@@ -57,10 +57,10 @@
     <Transition name="modal">
     <div
       v-if="showNewUserModal"
-      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
       @click="showNewUserModal = false"
     >
-      <div class="modal-panel bg-zombie-dark border border-gray-700 rounded-lg p-6 pb-10 max-w-md w-full mx-4" @click.stop>
+      <div class="modal-panel bg-zombie-dark border border-gray-700 rounded-lg p-5 sm:p-6 pb-8 sm:pb-10 max-w-md w-full max-h-[90vh] overflow-y-auto" @click.stop>
         <h3 class="text-lg font-medium text-yellow-400 mb-4">👁️ Scout New User</h3>
         
         <div class="space-y-4">
@@ -76,7 +76,7 @@
             />
           </div>
 
-          <div class="flex gap-2">
+          <div class="flex flex-wrap sm:flex-nowrap gap-2">
             <button
               @click="showNewUserModal = false"
               class="btn-secondary flex-1"
@@ -99,22 +99,22 @@
     </Transition>
 
     <!-- Scanning Progress -->
-    <div v-if="scanning" class="card mb-6 p-8 animate-fade-up">
+    <div v-if="scanning" class="card mb-6 p-4 sm:p-8 animate-fade-up">
       <div class="flex flex-col">
-        <h3 class="text-2xl sm:text-3xl mb-5 text-center text-yellow-400 flex items-center justify-center gap-2">
+        <h3 class="text-xl sm:text-3xl mb-5 text-center text-yellow-400 flex items-center justify-center gap-2 flex-wrap">
           <span class="animate-lurch">👁️</span>
-          <span>Scouting {{ targetDisplay }}...</span>
+          <span class="break-words">Scouting {{ targetDisplay }}...</span>
         </h3>
 
         <!-- Progress Bar -->
         <div class="mb-6">
-          <div class="flex justify-between items-center text-base sm:text-lg text-gray-200 mb-3 gap-2">
+          <div class="flex justify-between items-center text-sm sm:text-lg text-gray-200 mb-3 gap-2">
             <span class="truncate flex-1 min-w-0">{{ scanProgress.stage || 'Initializing scout...' }}</span>
             <span class="flex-shrink-0 font-mono whitespace-nowrap">{{ scanProgress.processed || 0 }} / {{ scanProgress.total || 0 }}<span v-if="scanProgress.total > 0">&nbsp;·&nbsp;{{ Math.round((scanProgress.processed || 0) / scanProgress.total * 100) }}%</span></span>
           </div>
-          <div class="w-full bg-gray-700 rounded-full h-5 overflow-hidden">
+          <div class="w-full bg-gray-700 rounded-full h-4 sm:h-5 overflow-hidden">
             <div
-              class="bg-yellow-400 h-5 rounded-full transition-all duration-300 progress-animated shadow-[0_0_10px_rgba(250,204,21,0.45)]"
+              class="bg-yellow-400 h-4 sm:h-5 rounded-full transition-all duration-300 progress-animated shadow-[0_0_10px_rgba(250,204,21,0.45)]"
               :style="{ width: scanProgress.total > 0 ? Math.min(100, (scanProgress.processed / scanProgress.total * 100)) + '%' : '0%' }"
             ></div>
           </div>
@@ -132,7 +132,7 @@
         
         <!-- Current Processing Info -->
         <div class="flex flex-col justify-center space-y-4 mb-6">
-          <div class="text-sm text-gray-300 break-all text-center h-10 flex items-center justify-center">
+          <div class="text-sm text-gray-300 break-all text-center min-h-[2.5rem] flex items-center justify-center">
             <span v-if="scanProgress.currentNpub">
               <span class="text-gray-400">Processing: </span>
               <span class="font-mono text-xs sm:text-sm">{{ formatPubkeyForProgress(scanProgress.currentNpub) }}</span>
@@ -182,7 +182,7 @@
         <!-- Zombie Score™ Visualization -->
         <div class="mb-6">
           <h4 class="text-lg font-semibold mb-3">Zombie Score™ Breakdown</h4>
-          <div class="flex gap-1 mb-2">
+          <div class="flex flex-wrap gap-1 mb-2">
             <span 
               v-for="(square, index) in scoreBarSquares" 
               :key="index" 

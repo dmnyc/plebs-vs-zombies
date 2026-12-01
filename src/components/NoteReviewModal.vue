@@ -9,14 +9,14 @@
         @click="handleBackdrop"
       >
         <div
-          class="bg-zombie-dark border border-gray-700 rounded-lg p-6 max-w-md w-full mx-4 max-h-[85vh] overflow-y-auto"
+          class="bg-zombie-dark border border-gray-700 rounded-lg p-4 sm:p-6 max-w-md w-full max-h-[85vh] overflow-y-auto"
           @click.stop
         >
           <p class="text-xs text-gray-500 mb-3">Nothing posts until you confirm.</p>
 
           <!-- The note as a client will show it: renders the same text that
                gets signed, so what people confirm is what gets posted. -->
-          <div class="rounded-xl border border-gray-700 bg-gray-800 p-4 text-left">
+          <div class="rounded-xl border border-gray-700 bg-gray-800 p-3.5 sm:p-4 text-left">
             <div class="flex items-center gap-2.5 mb-2.5">
               <img
                 v-if="authorPicture"
@@ -78,7 +78,7 @@
             {{ error }}
           </p>
 
-          <div class="flex gap-3 mt-4">
+          <div class="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3 mt-4">
             <button
               type="button"
               :disabled="posting"
