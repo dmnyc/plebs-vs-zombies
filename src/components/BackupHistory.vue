@@ -72,7 +72,7 @@
 
         <!-- Backup Info Section -->
         <div class="mb-3">
-          <div class="flex items-center gap-2 mb-2">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
             <span class="font-bold text-white">{{ formatDate(backup.createdAt) }}</span>
             <span v-if="backup.isImported" class="px-2 py-0.5 text-xs bg-blue-900 text-blue-200 rounded-full">
               Imported
@@ -83,7 +83,7 @@
           </div>
           <div class="text-sm text-gray-400">
             <div>Follows: {{ backup.followCount }}</div>
-            <div v-if="backup.notes" class="mt-1">Notes: {{ backup.notes }}</div>
+            <div v-if="backup.notes" class="mt-1 break-words">Notes: {{ backup.notes }}</div>
           </div>
         </div>
 
@@ -123,7 +123,7 @@
         
         <!-- Age indicator -->
         <div class="mt-2 pt-2 border-t border-gray-800">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs text-gray-500">{{ getBackupAge(backup.createdAt) }}</span>
             <div class="flex items-center gap-1">
               <span class="w-2 h-2 rounded-full" :class="getBackupStatusColor(backup)"></span>
@@ -137,12 +137,12 @@
       </div>
       
       <!-- Pagination -->
-      <div v-if="showPagination" class="flex items-center justify-between pt-4 border-t border-gray-700">
+      <div v-if="showPagination" class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-gray-700">
         <div class="text-sm text-gray-400">
           Showing {{ (currentPage - 1) * itemsPerPage + 1 }}-{{ Math.min(currentPage * itemsPerPage, backups.length) }} of {{ backups.length }}
         </div>
         
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center justify-center gap-2">
           <button 
             @click="goToPage(currentPage - 1)"
             :disabled="currentPage === 1"
@@ -152,7 +152,7 @@
             ← Prev
           </button>
           
-          <div class="flex items-center gap-1">
+          <div class="flex flex-wrap items-center gap-1">
             <button
               v-for="page in visiblePages"
               :key="page"
@@ -177,7 +177,7 @@
       
       <!-- Summary -->
       <div class="pt-4 border-t border-gray-700">
-        <div class="flex justify-between text-sm text-gray-400">
+        <div class="flex flex-wrap justify-between gap-2 text-sm text-gray-400">
           <span>Total backups: {{ backups.length }}</span>
           <span v-if="latestBackup">Last: {{ formatRelativeDate(latestBackup.createdAt) }}</span>
         </div>

@@ -20,11 +20,13 @@
 
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
   }
 
   body {
     @apply text-gray-100 font-main antialiased;
     background-color: var(--abyss);
+    overflow-x: clip;
   }
 
   h1, h2, h3 {
@@ -189,7 +191,7 @@
   }
 
   .btn-hunt {
-    @apply btn text-zombie-dark font-bold text-lg px-6 py-3;
+    @apply btn text-zombie-dark font-bold text-base sm:text-lg px-5 py-2.5 sm:px-6 sm:py-3;
     background-image: linear-gradient(180deg, #6fe66f 0%, #4ec94e 100%);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.35),
@@ -200,7 +202,7 @@
     filter: brightness(1.1);
   }
   .btn-hunt-large {
-    @apply btn-hunt text-xl px-8 py-4;
+    @apply btn-hunt text-base sm:text-xl px-5 py-3 sm:px-8 sm:py-4;
   }
 
   .btn-tertiary {
@@ -234,7 +236,7 @@
     @apply text-sm px-3 py-1.5;
   }
   .btn-lg {
-    @apply text-lg px-6 py-3;
+    @apply text-base sm:text-lg px-5 py-2.5 sm:px-6 sm:py-3;
   }
 
   .btn:disabled {
@@ -261,7 +263,7 @@
   /* ---------- Cards ---------- */
   .card {
     position: relative;
-    @apply p-6 shadow-lg;
+    @apply p-4 sm:p-6 shadow-lg;
     border-radius: 1rem;
     border: 1px solid rgba(255, 255, 255, 0.08);
     /* Grunge layers (grain + mold + rust + grime) sit behind the sheen and

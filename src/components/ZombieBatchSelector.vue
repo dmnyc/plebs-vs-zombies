@@ -14,19 +14,19 @@
       
       <div v-else class="space-y-4">
         <!-- Pagination Controls at Top -->
-        <div v-if="availableZombies.length > itemsPerPage" class="space-y-3 p-4 bg-gray-800 border border-gray-700 rounded-lg">
+        <div v-if="availableZombies.length > itemsPerPage" class="space-y-3 p-3 sm:p-4 bg-gray-800 border border-gray-700 rounded-lg">
           <!-- Info Text (Full Width) -->
-          <div class="text-sm text-gray-400 text-center">
+          <div class="text-xs sm:text-sm text-gray-400 text-center">
             Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }}-{{ Math.min(currentPage * itemsPerPage, availableZombies.length) }} of {{ availableZombies.length }} zombies
           </div>
           
           <!-- Navigation Controls (Centered, Responsive) -->
           <div class="flex items-center justify-center">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
               <button 
                 @click="currentPage = 1" 
                 :disabled="currentPage === 1"
-                class="btn-secondary text-sm disabled:opacity-50 px-3 py-2 min-w-[44px] flex items-center justify-center"
+                class="btn-secondary text-sm disabled:opacity-50 px-2.5 sm:px-3 py-2 min-w-[40px] sm:min-w-[44px] flex items-center justify-center"
                 title="First page"
               >
                 <span class="hidden sm:inline">⇤ First</span>
@@ -35,19 +35,19 @@
               <button 
                 @click="previousPage" 
                 :disabled="currentPage === 1"
-                class="btn-secondary text-sm disabled:opacity-50 px-3 py-2 min-w-[44px] flex items-center justify-center"
+                class="btn-secondary text-sm disabled:opacity-50 px-2.5 sm:px-3 py-2 min-w-[40px] sm:min-w-[44px] flex items-center justify-center"
                 title="Previous page"
               >
                 <span class="hidden sm:inline">← Prev</span>
                 <span class="sm:hidden">←</span>
               </button>
-              <span class="text-sm text-gray-300 px-4 py-2 bg-gray-700 rounded whitespace-nowrap min-w-[60px] text-center">
+              <span class="text-sm text-gray-300 px-3 sm:px-4 py-2 bg-gray-700 rounded whitespace-nowrap min-w-[54px] sm:min-w-[60px] text-center">
                 {{ currentPage }}/{{ totalPages }}
               </span>
               <button 
                 @click="nextPage" 
                 :disabled="currentPage === totalPages"
-                class="btn-secondary text-sm disabled:opacity-50 px-3 py-2 min-w-[44px] flex items-center justify-center"
+                class="btn-secondary text-sm disabled:opacity-50 px-2.5 sm:px-3 py-2 min-w-[40px] sm:min-w-[44px] flex items-center justify-center"
                 title="Next page"
               >
                 <span class="hidden sm:inline">Next →</span>
@@ -56,7 +56,7 @@
               <button 
                 @click="currentPage = totalPages" 
                 :disabled="currentPage === totalPages"
-                class="btn-secondary text-sm disabled:opacity-50 px-3 py-2 min-w-[44px] flex items-center justify-center"
+                class="btn-secondary text-sm disabled:opacity-50 px-2.5 sm:px-3 py-2 min-w-[40px] sm:min-w-[44px] flex items-center justify-center"
                 title="Last page"
               >
                 <span class="hidden sm:inline">Last ⇥</span>
@@ -120,14 +120,14 @@
             </div>
             
             <!-- Bio/About Text (if available) -->
-            <div v-if="zombie.profile?.about" class="mt-2 text-xs text-gray-400 line-clamp-2">
+            <div v-if="zombie.profile?.about" class="mt-2 text-xs text-gray-400 line-clamp-2 break-words">
               {{ zombie.profile.about }}
             </div>
             
             <!-- Activity Info -->
             <div class="mt-2 text-sm text-gray-400">
               <div v-if="zombie.type === 'burned'" class="space-y-1">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-1">
                   <span class="text-red-300">🔥 Account marked as deleted</span>
                   <span v-if="zombie.deletionInfo" class="text-xs text-gray-500">
                     {{ Math.floor(zombie.deletionInfo.deletionAge / (24 * 60 * 60)) }} days ago
@@ -149,8 +149,8 @@
               </div>
             </div>
             
-            <!-- Checkbox and Action Buttons Row: single line at all widths; button labels shorten on mobile -->
-            <div class="mt-2 flex items-center justify-between gap-2">
+            <!-- Checkbox and Action Buttons Row: wraps cleanly on narrow mobile screens -->
+            <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center min-w-0">
                 <!-- Checkbox aligned with avatar -->
                 <input 
@@ -161,22 +161,22 @@
                   class="h-5 w-5 rounded text-zombie-green focus:ring-zombie-green mr-2 sm:mr-3 flex-shrink-0"
                 />
                 <!-- Label aligned with text above -->
-                <label :for="zombie.pubkey" class="text-xs sm:text-sm text-gray-300 whitespace-nowrap truncate">
+                <label :for="zombie.pubkey" class="text-xs sm:text-sm text-gray-300">
                   Target for purging
                 </label>
               </div>
               
-              <div class="flex gap-2 flex-shrink-0">
+              <div class="flex flex-wrap gap-2 flex-shrink-0">
                 <button 
                   @click="viewProfile(zombie)" 
-                  class="text-xs px-2 py-2 sm:py-1 whitespace-nowrap bg-pleb-blue hover:bg-blue-600 rounded transition-colors"
+                  class="text-xs px-2.5 py-1.5 whitespace-nowrap bg-pleb-blue hover:bg-blue-600 rounded transition-colors"
                   title="View full profile"
                 >
                   <span class="hidden sm:inline">View Profile</span><span class="sm:hidden">Profile</span>
                 </button>
                 <button 
                   @click="grantImmunity(zombie)" 
-                  class="text-xs px-2 py-2 sm:py-1 whitespace-nowrap bg-green-700 hover:bg-green-600 rounded transition-colors"
+                  class="text-xs px-2.5 py-1.5 whitespace-nowrap bg-green-700 hover:bg-green-600 rounded transition-colors"
                   title="Grant zombie immunity (whitelist)"
                 >
                   <span class="hidden sm:inline">🛡️ Grant Immunity</span><span class="sm:hidden">🛡️ Immunity</span>
@@ -187,19 +187,19 @@
         </div>
         
         <!-- Bottom Pagination Controls (duplicate for convenience) -->
-        <div v-if="availableZombies.length > itemsPerPage" class="mt-6 space-y-3 p-4 bg-gray-800 border border-gray-700 rounded-lg">
+        <div v-if="availableZombies.length > itemsPerPage" class="mt-6 space-y-3 p-3 sm:p-4 bg-gray-800 border border-gray-700 rounded-lg">
           <!-- Info Text (Full Width) -->
-          <div class="text-sm text-gray-400 text-center">
+          <div class="text-xs sm:text-sm text-gray-400 text-center">
             Page {{ currentPage }} of {{ totalPages }} ({{ availableZombies.length }} total zombies)
           </div>
           
           <!-- Navigation Controls (Centered, Responsive) -->
           <div class="flex items-center justify-center">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
               <button 
                 @click="currentPage = 1" 
                 :disabled="currentPage === 1"
-                class="btn-secondary text-sm disabled:opacity-50 px-3 py-2 min-w-[44px] flex items-center justify-center"
+                class="btn-secondary text-sm disabled:opacity-50 px-2.5 sm:px-3 py-2 min-w-[40px] sm:min-w-[44px] flex items-center justify-center"
                 title="First page"
               >
                 <span class="hidden sm:inline">⇤ First</span>
@@ -208,19 +208,19 @@
               <button 
                 @click="previousPage" 
                 :disabled="currentPage === 1"
-                class="btn-secondary text-sm disabled:opacity-50 px-3 py-2 min-w-[44px] flex items-center justify-center"
+                class="btn-secondary text-sm disabled:opacity-50 px-2.5 sm:px-3 py-2 min-w-[40px] sm:min-w-[44px] flex items-center justify-center"
                 title="Previous page"
               >
                 <span class="hidden sm:inline">← Prev</span>
                 <span class="sm:hidden">←</span>
               </button>
-              <span class="text-sm text-gray-300 px-4 py-2 bg-gray-700 rounded whitespace-nowrap min-w-[60px] text-center">
+              <span class="text-sm text-gray-300 px-3 sm:px-4 py-2 bg-gray-700 rounded whitespace-nowrap min-w-[54px] sm:min-w-[60px] text-center">
                 {{ currentPage }}/{{ totalPages }}
               </span>
               <button 
                 @click="nextPage" 
                 :disabled="currentPage === totalPages"
-                class="btn-secondary text-sm disabled:opacity-50 px-3 py-2 min-w-[44px] flex items-center justify-center"
+                class="btn-secondary text-sm disabled:opacity-50 px-2.5 sm:px-3 py-2 min-w-[40px] sm:min-w-[44px] flex items-center justify-center"
                 title="Next page"
               >
                 <span class="hidden sm:inline">Next →</span>
@@ -229,7 +229,7 @@
               <button 
                 @click="currentPage = totalPages" 
                 :disabled="currentPage === totalPages"
-                class="btn-secondary text-sm disabled:opacity-50 px-3 py-2 min-w-[44px] flex items-center justify-center"
+                class="btn-secondary text-sm disabled:opacity-50 px-2.5 sm:px-3 py-2 min-w-[40px] sm:min-w-[44px] flex items-center justify-center"
                 title="Last page"
               >
                 <span class="hidden sm:inline">Last ⇥</span>
@@ -260,7 +260,7 @@
       <!-- Selection Controls -->
       <div class="flex flex-wrap justify-center sm:justify-between items-center gap-2">
         <!-- Current Page Controls -->
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button 
             v-if="!allCurrentPageSelected"
             @click="selectAll" 
@@ -279,7 +279,7 @@
         </div>
         
         <!-- Global Controls -->
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button 
             @click="selectAllPages" 
             class="text-sm btn-primary"
@@ -311,7 +311,7 @@
       
       <button 
         @click="confirmPurge" 
-        class="btn-danger w-full flex justify-center items-center gap-2 py-3"
+        class="btn-danger w-full flex flex-wrap justify-center items-center gap-x-2 gap-y-0.5 py-3 text-center"
         :disabled="totalSelectedCount === 0"
       >
         <span>Purge Selected Zombies</span>
@@ -321,11 +321,11 @@
       <!-- Nuclear Option Button -->
       <button 
         @click="confirmNuclearOption" 
-        class="btn-danger w-full flex justify-center items-center gap-2 text-black bg-gradient-to-r from-yellow-400 to-yellow-500 hover:from-yellow-300 hover:to-yellow-400 border-2 border-yellow-600 shadow-lg transition-all duration-200 transform hover:scale-105 mt-3"
+        class="btn-danger w-full flex flex-wrap justify-center items-center gap-x-2 gap-y-0.5 text-center text-black bg-gradient-to-r from-yellow-400 to-yellow-500 hover:from-yellow-300 hover:to-yellow-400 border-2 border-yellow-600 shadow-lg transition-all duration-200 transform hover:scale-105 mt-3"
         :disabled="availableZombies.length === 0"
         title="Nuclear Option: Remove ALL possible zombies at once"
       >
-        <span class="text-2xl">☢️</span>
+        <span class="text-xl sm:text-2xl">☢️</span>
         <span class="font-bold">THE NUCLEAR OPTION</span>
         <span class="text-sm font-bold">({{ availableZombies.length }} {{ availableZombies.length === 1 ? 'target' : 'targets' }})</span>
       </button>

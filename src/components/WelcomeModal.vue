@@ -1,12 +1,12 @@
 <template>
   <Transition name="modal">
   <div class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4" @click.self="$emit('close')">
-    <div class="modal-panel card max-w-lg w-full">
+    <div class="modal-panel card max-w-lg w-full max-h-[90vh] overflow-y-auto">
       <!-- Header -->
-      <div class="flex items-center justify-between mb-5">
-        <div class="flex items-center gap-3">
-          <span class="text-3xl">🧟‍♂️</span>
-          <h2 class="text-2xl">Welcome to Plebs vs. Zombies!</h2>
+      <div class="flex items-center justify-between gap-2 mb-5">
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <span class="text-2xl sm:text-3xl shrink-0">🧟‍♂️</span>
+          <h2 class="text-xl sm:text-2xl leading-tight">Welcome to Plebs vs. Zombies!</h2>
         </div>
         <button
           @click="$emit('close')"
@@ -25,7 +25,7 @@
           <p class="text-gray-300 text-sm mb-4">
             Nostr accounts you follow that have gone inactive or been deleted.
           </p>
-          <div class="grid grid-cols-2 gap-2 text-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
             <div class="flex items-center gap-2 bg-black/20 rounded-lg px-3 py-2.5">
               <span>🧟‍♀️</span>
               <span><strong class="text-gray-100">Fresh</strong> <span class="text-gray-500">90+ days</span></span>

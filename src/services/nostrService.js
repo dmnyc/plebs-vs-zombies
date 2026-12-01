@@ -249,7 +249,7 @@ class NostrService {
         const ciphertext = await window.nostr.nip04.encrypt(pubkey, plaintext);
         return { ciphertext, algorithm: 'nip04' };
       }
-      throw new Error('No encryption method available from browser extension');
+      throw new Error('No encryption method available from your Nostr signer');
     }
 
     if (this.signingMethod === 'nip46') {
@@ -289,7 +289,7 @@ class NostrService {
       if (algorithm === 'nip04' && window.nostr?.nip04?.decrypt) {
         return await window.nostr.nip04.decrypt(pubkey, ciphertext);
       }
-      throw new Error(`Decryption not available for ${algorithm} from browser extension`);
+      throw new Error(`Decryption not available for ${algorithm} from your Nostr signer`);
     }
 
     if (this.signingMethod === 'nip46') {
@@ -337,8 +337,8 @@ class NostrService {
       new Promise((_, reject) =>
         setTimeout(
           () =>
-            reject(new Error("Overall connection timeout after 30 seconds")),
-          30000,
+            reject(new Error("Overall connection timeout after 75 seconds")),
+          75000,
         ),
       ),
     ]).finally(() => {
@@ -351,25 +351,25 @@ class NostrService {
   async _connectExtensionImpl() {
     console.log("🔌 Starting NIP-07 extension connection...");
 
-    // Check if extension is available
+    // Check if extension or in-client signer is available
     if (typeof window.nostr === "undefined") {
       this.extensionConnected = false;
       throw new Error(
-        "No Nostr extension found. Please install Sidecar, Alby, nos2x, or another NIP-07 compatible extension.",
+        "No Nostr signer found. Open in a Nostr client browser (like Amethyst) or install a NIP-07 extension such as Sidecar, Alby, or nos2x.",
       );
     }
 
     try {
-      // Test extension responsiveness first
-      console.log("🔍 Testing extension responsiveness...");
+      // Test signer responsiveness first
+      console.log("🔍 Testing NIP-07 signer responsiveness...");
 
-      // Get public key with reasonable timeout
+      // Allow enough time for interactive permission sheets (e.g. Amethyst's built-in signer dialog)
       const pubkey = await Promise.race([
         window.nostr.getPublicKey(),
         new Promise((_, reject) =>
           setTimeout(
-            () => reject(new Error("Extension connection timeout")),
-            15000,
+            () => reject(new Error("Signer connection timeout")),
+            60000,
           ),
         ),
       ]);
@@ -378,7 +378,7 @@ class NostrService {
       this.extensionConnected = true;
       this.extensionAuthorized = true;
 
-      console.log("✅ Extension connected successfully");
+      console.log("✅ NIP-07 signer connected successfully");
       console.log("👤 Public key:", pubkey.substring(0, 8) + "...");
 
       // Initialize NDK after successful extension connection
@@ -442,22 +442,22 @@ class NostrService {
       this.extensionConnected = false;
       this.extensionAuthorized = false;
 
-      console.error("❌ Extension connection failed:", error);
+      console.error("❌ NIP-07 signer connection failed:", error);
 
       if (error.message.includes("timeout")) {
         throw new Error(
-          "Extension connection timed out. Please check if your Nostr extension is unlocked and responding.",
+          "Signer connection timed out. Please make sure your Nostr signer is unlocked and responding.",
         );
       } else if (
         error.message.toLowerCase().includes("user rejected") ||
         error.message.toLowerCase().includes("denied")
       ) {
         throw new Error(
-          "Connection was denied. Please approve the connection request in your Nostr extension.",
+          "Connection was denied. Please approve the connection request in your Nostr signer.",
         );
       } else {
         throw new Error(
-          `Failed to connect to Nostr extension: ${error.message}`,
+          `Failed to connect to Nostr signer: ${error.message}`,
         );
       }
     }
@@ -570,7 +570,7 @@ class NostrService {
       return await Promise.race([
         window.nostr.signEvent(event),
         new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Signing timeout - please approve the signing request in your extension")), 60000)
+          setTimeout(() => reject(new Error("Signing timeout - please approve the signing request in your Nostr signer")), 60000)
         ),
       ]);
     }

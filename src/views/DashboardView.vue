@@ -5,16 +5,16 @@
     <!-- NIP-46 large follow list warning -->
     <div v-if="nip46SizeWarning" class="mb-4 p-4 bg-yellow-900/80 border border-yellow-600 rounded-lg">
       <div class="flex items-start gap-3">
-        <span class="text-yellow-400 text-lg mt-0.5">⚠️</span>
-        <div class="flex-1">
+        <span class="text-yellow-400 text-lg mt-0.5 shrink-0">⚠️</span>
+        <div class="flex-1 min-w-0">
           <p class="text-yellow-100 font-medium text-sm">Large follow list with remote signer</p>
           <p class="text-yellow-200/80 text-xs mt-1">
             Your follow list ({{ followStats.total }} follows) exceeds the 64KB NIP-46 transport limit.
             <template v-if="hasNip07Extension">
-              Your browser extension will be used automatically to sign large events.
+              Your built-in Nostr signer will be used automatically to sign large events.
             </template>
             <template v-else>
-              Install a browser extension (Sidecar, Alby, nos2x, or Nostr Connect) to sign follow list updates,
+              Open in a Nostr client browser (like Amethyst) or install a NIP-07 browser extension (Sidecar, Alby, or nos2x) to sign follow list updates,
               or reduce your follows below ~900 first.
             </template>
           </p>
@@ -23,11 +23,11 @@
     </div>
 
     <!-- Prominent Hunt Zombies CTA -->
-    <div class="mb-8 bg-gradient-to-r from-zombie-dark via-gray-800 to-zombie-dark p-6 rounded-lg border-2 border-zombie-green/50 shadow-2xl animate-fade-up">
+    <div class="mb-8 bg-gradient-to-r from-zombie-dark via-gray-800 to-zombie-dark p-4 sm:p-6 rounded-lg border-2 border-zombie-green/50 shadow-2xl animate-fade-up">
       <div class="flex flex-col md:flex-row items-center justify-between gap-4">
-        <div class="text-center md:text-left">
-          <h3 class="text-2xl md:text-3xl font-bold text-zombie-green mb-2 flex items-center justify-center md:justify-start gap-2">
-            <span class="text-4xl animate-lurch">🧟</span>
+        <div class="text-center md:text-left min-w-0">
+          <h3 class="text-xl sm:text-2xl md:text-3xl font-bold text-zombie-green mb-2 flex items-center justify-center md:justify-start gap-2 flex-wrap">
+            <span class="text-3xl sm:text-4xl animate-lurch">🧟</span>
             <span>Ready to Hunt Zombies?</span>
           </h3>
           <p class="text-gray-300 text-sm md:text-base">
@@ -36,7 +36,7 @@
         </div>
         <button
           @click="goToZombieHunting"
-          class="btn-hunt-large whitespace-nowrap"
+          class="btn-hunt-large w-full md:w-auto shrink-0"
         >
           🎯 Start Hunting Now
         </button>
@@ -52,20 +52,20 @@
         </div>
         <div v-else>
           <div class="space-y-4">
-            <div class="flex justify-between items-center">
+            <div class="flex justify-between items-center gap-2">
               <span class="text-gray-300">Total follows:</span>
               <span class="font-bold"><AnimatedNumber :value="followStats.total || 0" /></span>
             </div>
-            <div class="flex justify-between items-center">
+            <div class="flex justify-between items-center gap-2">
               <span class="text-gray-300">Immune users:</span>
               <span class="font-bold text-green-400">🛡️ <AnimatedNumber :value="followStats.immune || 0" /></span>
             </div>
-            <div class="flex justify-between items-center">
+            <div class="flex justify-between items-center gap-2">
               <span class="text-gray-300">Last scan:</span>
-              <span v-if="lastScanDate" class="font-bold">{{ formatDate(lastScanDate) }}</span>
+              <span v-if="lastScanDate" class="font-bold text-right">{{ formatDate(lastScanDate) }}</span>
               <span v-else class="text-gray-400">Never</span>
             </div>
-            <div class="flex justify-between items-center">
+            <div class="flex justify-between items-center gap-2">
               <span class="text-gray-300">Zombie Score™:</span>
               <span
                 class="font-bold"
@@ -87,11 +87,11 @@
             </button>
             
             <!-- Real-time Progress Feedback (matching Hunt Zombies page) -->
-            <div v-if="scanning" class="mt-4 p-4 bg-gray-800 rounded-lg border border-gray-600 h-32">
-              <div class="flex flex-col h-full justify-between">
-                <div class="flex justify-between items-center">
+            <div v-if="scanning" class="mt-4 p-3.5 sm:p-4 bg-gray-800 rounded-lg border border-gray-600 min-h-[8rem]">
+              <div class="flex flex-col gap-2.5 justify-between">
+                <div class="flex justify-between items-center gap-2">
                   <span class="text-sm font-medium text-gray-300 truncate">{{ scanProgress.stage || 'Initializing...' }}</span>
-                  <span class="text-xs text-gray-400 flex-shrink-0 ml-2">{{ scanProgress.processed || 0 }} / {{ scanProgress.total || 0 }}</span>
+                  <span class="text-xs text-gray-400 flex-shrink-0">{{ scanProgress.processed || 0 }} / {{ scanProgress.total || 0 }}</span>
                 </div>
                 
                 <!-- Progress Bar -->
@@ -103,7 +103,7 @@
                 </div>
                 
                 <!-- Current Processing Info -->
-                <div class="text-xs text-gray-400 font-mono break-all h-4 flex items-center">
+                <div class="text-xs text-gray-400 font-mono break-all min-h-[1rem] flex items-center">
                   <span v-if="scanProgress.currentNpub">
                     <span class="text-gray-400">Processing: </span>
                     <span class="font-mono text-xs">{{ formatPubkeyForProgress(scanProgress.currentNpub) }}</span>
@@ -112,10 +112,10 @@
                 </div>
                 
                 <!-- Live Stats -->
-                <div class="flex justify-between text-sm">
+                <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs sm:text-sm">
                   <div>
                     <span class="text-blue-400 font-bold">{{ scanProgress.processed || 0 }}</span>
-                    <span class="text-gray-400"> users processed</span>
+                    <span class="text-gray-400"> processed</span>
                   </div>
                   <div>
                     <span class="text-gray-400 font-bold">{{ scanProgress.total || 0 }}</span>
@@ -158,15 +158,15 @@
       <div class="card card-hover animate-fade-up stagger-2">
         <h3 class="section-title">Hunt Status</h3>
         <div class="space-y-4">
-          <div class="flex justify-between items-center">
+          <div class="flex justify-between items-center gap-2">
             <span class="text-gray-300">Zombies purged:</span>
             <span class="font-bold text-zombie-green"><AnimatedNumber :value="huntStats.totalPurged || 0" /></span>
           </div>
-          <div class="flex justify-between items-center">
+          <div class="flex justify-between items-center gap-2">
             <span class="text-gray-300">Purge events:</span>
             <span class="font-bold"><AnimatedNumber :value="huntStats.purgeEvents || 0" /></span>
           </div>
-          <div class="flex justify-between items-center">
+          <div class="flex justify-between items-center gap-2">
             <span class="text-gray-300">Bandwidth saved:</span>
             <span class="font-bold text-pleb-blue">{{ formatBytes(huntStats.estimatedBandwidthSaved || 0) }}</span>
           </div>
@@ -205,25 +205,25 @@
           <div class="grid sm:grid-cols-2 gap-2 flex-1">
             <button
               @click="goToZombieCheck"
-              class="w-full text-left px-3 py-2 rounded-lg bg-gray-800 border border-gray-600 hover:bg-gray-700 hover:border-zombie-green/60 transition-colors"
+              class="w-full text-left px-3 py-2.5 rounded-lg bg-gray-800 border border-gray-600 hover:bg-gray-700 hover:border-zombie-green/60 transition-colors"
             >
               <div class="flex items-center gap-3">
                 <span class="text-xl flex-shrink-0">🧟‍♀️</span>
                 <div class="min-w-0">
                   <div class="font-bold text-zombie-green text-sm">Zombie Check</div>
-                  <div class="text-xs text-gray-400 truncate">Look up any account's zombie status.</div>
+                  <div class="text-xs text-gray-400 leading-snug">Look up any account's zombie status.</div>
                 </div>
               </div>
             </button>
             <button
               @click="goToScoutMode"
-              class="w-full text-left px-3 py-2 rounded-lg bg-gray-800 border border-gray-600 hover:bg-gray-700 hover:border-yellow-500/60 transition-colors"
+              class="w-full text-left px-3 py-2.5 rounded-lg bg-gray-800 border border-gray-600 hover:bg-gray-700 hover:border-yellow-500/60 transition-colors"
             >
               <div class="flex items-center gap-3">
                 <span class="text-xl flex-shrink-0">👁️</span>
                 <div class="min-w-0">
                   <div class="font-bold text-yellow-400 text-sm">Scout Mode</div>
-                  <div class="text-xs text-gray-400 truncate">Analyze anyone's follows and publish a report.</div>
+                  <div class="text-xs text-gray-400 leading-snug">Analyze anyone's follows and publish a report.</div>
                 </div>
               </div>
             </button>
@@ -248,7 +248,7 @@
             >
               <div class="flex items-center">
                 <div 
-                  class="w-8 h-8 rounded-full flex items-center justify-center mr-3"
+                  class="w-8 h-8 rounded-full flex items-center justify-center mr-3 shrink-0"
                   :class="{
                     'bg-zombie-green text-zombie-dark': activity.type === 'scan',
                     'bg-red-600': activity.type === 'purge',
@@ -259,12 +259,12 @@
                   <span v-else-if="activity.type === 'purge'">💀</span>
                   <span v-else-if="activity.type === 'backup'">💾</span>
                 </div>
-                <div>
-                  <div class="font-medium">{{ activity.title }}</div>
+                <div class="min-w-0">
+                  <div class="font-medium break-words">{{ activity.title }}</div>
                   <div class="text-sm text-gray-400">{{ formatDate(activity.timestamp) }}</div>
                 </div>
               </div>
-              <div v-if="activity.details" class="mt-2 text-sm text-gray-400">
+              <div v-if="activity.details" class="mt-2 text-sm text-gray-400 break-words">
                 {{ activity.details }}
               </div>
             </li>

@@ -12,8 +12,8 @@
           
           <div v-if="isConnected" class="space-y-4">
             <!-- Current Connection Status -->
-            <div class="p-4 bg-gray-800 border border-gray-600 rounded-lg">
-              <div class="flex items-center justify-between mb-3">
+            <div class="p-3.5 sm:p-4 bg-gray-800 border border-gray-600 rounded-lg">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div class="flex items-center gap-3">
                   <div class="text-zombie-green">
                     <span class="w-3 h-3 bg-zombie-green rounded-full inline-block"></span>
@@ -21,19 +21,19 @@
                   <span class="text-gray-100 font-medium">Connected</span>
                 </div>
                 <span class="text-sm text-gray-400">
-                  {{ signingMethod === 'nip07' ? 'Browser Extension' : 'Remote Signer' }}
+                  {{ signerDisplayLabel }}
                 </span>
               </div>
               
               <!-- Public Key -->
               <div class="text-gray-300 mb-2">Your public key:</div>
-              <div class="flex items-center">
-                <span class="font-mono text-sm bg-gray-900 p-3 rounded-l border border-gray-700 truncate flex-grow">
+              <div class="flex items-center min-w-0">
+                <span class="font-mono text-xs sm:text-sm bg-gray-900 p-2.5 sm:p-3 rounded-l border border-gray-700 truncate flex-1 min-w-0">
                   {{ npub }}
                 </span>
                 <button
                   @click="copyToClipboard(npub)"
-                  class="text-sm inline-flex items-center justify-center bg-gray-700 border border-l-0 border-gray-700 p-3 rounded-r hover:bg-gray-600 transition-colors"
+                  class="shrink-0 text-sm inline-flex items-center justify-center bg-gray-700 border border-l-0 border-gray-700 p-2.5 sm:p-3 rounded-r hover:bg-gray-600 transition-colors"
                   title="Copy to clipboard"
                 >
                   📋
@@ -77,15 +77,15 @@
           
           <!-- User's NIP-65 Relay List (editable) -->
           <div v-if="isConnected" class="mb-6 p-3 bg-gray-800 rounded-lg">
-            <div class="flex items-center justify-between mb-2">
-              <div class="text-green-400 flex items-center">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="text-green-400 flex items-center text-sm sm:text-base">
                 <span class="mr-2">📡</span>
                 Your Announced Relays (NIP-65)
               </div>
               <button
                 @click="refreshNip65"
                 :disabled="nip65Loading || nip65Busy"
-                class="btn-secondary text-xs py-1 px-2"
+                class="btn-secondary text-xs py-1 px-2.5 shrink-0"
                 :class="{ 'opacity-50 cursor-not-allowed': nip65Loading || nip65Busy }"
                 title="Re-fetch your relay list from relays"
               >
@@ -105,17 +105,17 @@
               <div
                 v-for="item in nip65Relays"
                 :key="item.url"
-                class="flex items-center gap-2"
+                class="flex flex-wrap sm:flex-nowrap items-center gap-2"
               >
                 <span
-                  class="text-xs font-mono text-gray-200 bg-gray-700 px-2 py-1 rounded flex-grow truncate"
+                  class="text-xs font-mono text-gray-200 bg-gray-700 px-2 py-1.5 rounded flex-1 min-w-0 basis-full sm:basis-auto truncate"
                   :title="item.url"
                 >{{ item.url }}</span>
                 <select
                   :value="item.role"
                   @change="setNip65Role(item.url, $event.target.value)"
                   :disabled="nip65Busy"
-                  class="input text-xs py-1 px-1 w-28"
+                  class="input text-xs py-1.5 px-2 flex-1 sm:flex-none sm:w-28"
                 >
                   <option value="both">Read & Write</option>
                   <option value="write">Write only</option>
@@ -124,7 +124,7 @@
                 <button
                   @click="removeNip65Relay(item.url)"
                   :disabled="nip65Busy"
-                  class="text-red-500 hover:text-red-400 text-sm px-1"
+                  class="shrink-0 text-red-500 hover:text-red-400 text-sm px-2 py-1"
                   title="Remove from your NIP-65 list"
                 >
                   ✕
@@ -140,25 +140,27 @@
             </div>
 
             <!-- Add a relay to NIP-65 -->
-            <div class="flex items-center gap-2">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2">
               <input
                 v-model="newNip65Relay"
                 placeholder="wss://relay.example.com"
                 :disabled="nip65Busy"
-                class="input flex-grow text-xs"
+                class="input flex-1 min-w-0 text-xs"
               />
-              <select v-model="newNip65Role" :disabled="nip65Busy" class="input text-xs py-1 px-1 w-28">
-                <option value="both">Read & Write</option>
-                <option value="write">Write only</option>
-                <option value="read">Read only</option>
-              </select>
-              <button
-                @click="addNip65Relay"
-                class="btn-secondary whitespace-nowrap text-xs"
-                :disabled="!isValidNip65Relay || nip65Busy"
-              >
-                {{ nip65Busy ? '…' : 'Add' }}
-              </button>
+              <div class="flex items-center gap-2">
+                <select v-model="newNip65Role" :disabled="nip65Busy" class="input text-xs py-1.5 px-2 flex-1 sm:w-28">
+                  <option value="both">Read & Write</option>
+                  <option value="write">Write only</option>
+                  <option value="read">Read only</option>
+                </select>
+                <button
+                  @click="addNip65Relay"
+                  class="btn-secondary whitespace-nowrap text-xs shrink-0"
+                  :disabled="!isValidNip65Relay || nip65Busy"
+                >
+                  {{ nip65Busy ? '…' : 'Add' }}
+                </button>
+              </div>
             </div>
 
             <div class="text-xs text-gray-500 mt-2">
@@ -172,16 +174,16 @@
             <div class="text-xs text-gray-500 mb-3">
               Relays this app connects to on this device. Separate from your published NIP-65 list above.
             </div>
-            <div class="space-y-1 max-h-60 overflow-y-auto pr-2">
+            <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1 sm:pr-2">
               <div 
                 v-for="(relay, index) in relays" 
                 :key="index" 
-                class="flex items-center justify-between"
+                class="flex items-center justify-between gap-2"
               >
-                <span class="text-xs font-mono text-gray-200 bg-gray-700 px-2 py-1 rounded flex-grow mr-2 truncate">{{ relay }}</span>
+                <span class="text-xs font-mono text-gray-200 bg-gray-700 px-2 py-1 rounded flex-1 min-w-0 truncate">{{ relay }}</span>
                 <button 
                   @click="removeRelay(index)" 
-                  class="text-red-500 hover:text-red-400 text-sm"
+                  class="shrink-0 text-red-500 hover:text-red-400 text-sm px-1.5"
                   title="Remove relay"
                 >
                   ✕
@@ -190,15 +192,15 @@
             </div>
           </div>
           
-          <div class="flex items-center gap-2 mt-4">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2 mt-4">
             <input 
               v-model="newRelay" 
               placeholder="wss://relay.example.com" 
-              class="input flex-grow"
+              class="input flex-1 min-w-0"
             />
             <button 
               @click="addRelay" 
-              class="btn-secondary whitespace-nowrap"
+              class="btn-secondary whitespace-nowrap w-full sm:w-auto"
               :disabled="!isValidRelay"
             >
               Add Relay
@@ -362,14 +364,14 @@
             </div>
           </div>
           
-          <div class="space-y-2 max-h-96 overflow-y-auto pr-2">
+          <div class="space-y-2 max-h-96 overflow-y-auto pr-1 sm:pr-2">
             <div 
               v-for="record in immunityRecords" 
               :key="record.pubkey"
-              class="flex items-center justify-between p-3 border border-gray-700 rounded-lg hover:bg-gray-800 transition-colors"
+              class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 border border-gray-700 rounded-lg hover:bg-gray-800 transition-colors"
             >
-              <div class="flex items-center flex-grow">
-                <div class="relative mr-3">
+              <div class="flex items-center flex-1 min-w-0">
+                <div class="relative mr-3 shrink-0">
                   <img 
                     :src="getProfilePicture(record.pubkey)" 
                     :alt="getDisplayName(record.pubkey)"
@@ -384,10 +386,10 @@
                   <div class="font-medium text-gray-200 truncate">
                     {{ getDisplayName(record.pubkey) }}
                   </div>
-                  <div class="text-xs text-gray-400 font-mono">
+                  <div class="text-xs text-gray-400 font-mono truncate">
                     {{ formatPubkey(record.pubkey) }}
                   </div>
-                  <div class="text-xs text-gray-400 mt-1">
+                  <div class="text-xs text-gray-400 mt-1 break-words">
                     {{ record.reason }}
                   </div>
                   <div v-if="record.timestamp" class="text-xs text-gray-500">
@@ -395,17 +397,17 @@
                   </div>
                 </div>
               </div>
-              <div class="flex gap-2">
+              <div class="flex flex-wrap gap-2 self-end sm:self-center shrink-0">
                 <button 
                   @click="viewImmuneProfile(record.pubkey)" 
-                  class="text-xs px-2 py-1 bg-pleb-blue hover:bg-blue-600 rounded transition-colors"
+                  class="text-xs px-2.5 py-1.5 bg-pleb-blue hover:bg-blue-600 rounded transition-colors"
                   title="View profile"
                 >
                   View
                 </button>
                 <button 
                   @click="revokeImmunity(record.pubkey)" 
-                  class="text-xs px-2 py-1 bg-red-700 hover:bg-red-600 rounded transition-colors"
+                  class="text-xs px-2.5 py-1.5 bg-red-700 hover:bg-red-600 rounded transition-colors"
                   title="Revoke immunity"
                 >
                   Revoke
@@ -416,7 +418,7 @@
           
           <div class="mt-4 p-3 bg-gray-800 rounded-lg border border-gray-700">
             <div class="flex flex-wrap gap-2 justify-between items-center">
-              <div class="flex gap-2">
+              <div class="flex flex-wrap gap-2">
                 <button @click="exportImmunityList" class="btn-secondary text-sm">
                   Export List
                 </button>
@@ -453,8 +455,8 @@
         </p>
 
         <!-- Sync Status -->
-        <div class="p-4 bg-gray-800 border border-gray-600 rounded-lg mb-4">
-          <div class="flex items-center justify-between mb-3">
+        <div class="p-3.5 sm:p-4 bg-gray-800 border border-gray-600 rounded-lg mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div class="flex items-center gap-3">
               <div :class="syncStatus.isOnline ? 'text-zombie-green' : 'text-gray-500'">
                 <span class="w-3 h-3 rounded-full inline-block" :class="syncStatus.isOnline ? 'bg-zombie-green' : 'bg-gray-500'"></span>
@@ -463,7 +465,7 @@
                 {{ syncStatus.isOnline ? 'Online' : 'Offline' }}
               </span>
             </div>
-            <span class="text-sm text-gray-400">
+            <span class="text-xs sm:text-sm text-gray-400">
               Last synced: {{ lastSyncFormatted }}
             </span>
           </div>
@@ -478,7 +480,7 @@
           <!-- Synced Services -->
           <div v-if="syncStatus.syncedServices && syncStatus.syncedServices.length > 0" class="mb-3">
             <div class="text-sm text-gray-400 mb-2">Synced Services:</div>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div v-for="service in syncStatus.syncedServices" :key="service" class="text-xs text-gray-300 flex items-center gap-1">
                 <span class="text-zombie-green">✓</span>
                 <span>{{ formatServiceName(service) }}</span>
@@ -494,13 +496,13 @@
           <!-- Sync Errors -->
           <div v-if="syncStatus.errors && syncStatus.errors.length > 0" class="mt-3 p-2 bg-red-900 border border-red-700 rounded">
             <div class="text-sm text-red-200 font-medium mb-1">Sync Errors:</div>
-            <div v-for="(error, index) in syncStatus.errors" :key="index" class="text-xs text-red-300">
+            <div v-for="(error, index) in syncStatus.errors" :key="index" class="text-xs text-red-300 break-words">
               {{ error.message }}
             </div>
           </div>
 
           <!-- Sync Actions -->
-          <div class="flex gap-2 mt-4">
+          <div class="flex flex-wrap gap-2 mt-4">
             <button
               @click="manualSync"
               :disabled="syncStatus.isSyncing"
@@ -520,8 +522,8 @@
         </div>
 
         <!-- Backup Management -->
-        <div class="p-4 bg-gray-800 border border-gray-600 rounded-lg">
-          <div class="flex items-center justify-between mb-3">
+        <div class="p-3.5 sm:p-4 bg-gray-800 border border-gray-600 rounded-lg">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h4 class="text-lg font-medium text-gray-200">📦 Encrypted Backups</h4>
             <span v-if="relayBackups.length > 0" class="text-sm text-gray-400">
               {{ relayBackups.length }} backup{{ relayBackups.length !== 1 ? 's' : '' }} available
@@ -551,7 +553,7 @@
               <!-- Restoring Indicator -->
               <div v-if="restoringBackup === backup.dTag" class="mb-3 p-3 bg-zombie-green/10 border border-zombie-green/30 rounded-lg">
                 <div class="flex items-center gap-3">
-                  <div class="spinner h-5 w-5"></div>
+                  <div class="spinner h-5 w-5 shrink-0"></div>
                   <div>
                     <div class="text-zombie-green font-semibold">Restoring Backup...</div>
                     <div class="text-xs text-gray-400 mt-1">This may take a moment. Please wait.</div>
@@ -559,12 +561,12 @@
                 </div>
               </div>
 
-              <div class="flex items-center justify-between">
-                <div class="flex-1">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="flex-1 min-w-0">
                   <div class="text-sm font-medium text-gray-200">
                     {{ formatBackupDate(backup.timestamp) }}
                   </div>
-                  <div class="text-xs text-gray-400 mt-1">
+                  <div class="text-xs text-gray-400 mt-1 break-words">
                     {{ backup.metadata?.deviceInfo || 'Unknown device' }} ·
                     {{ backup.metadata?.backupReason || 'manual' }}
                     <span v-if="backup.metadata?.followCount" class="ml-1">
@@ -575,10 +577,10 @@
                     {{ formatBackupAge(backup.timestamp) }}
                   </div>
                 </div>
-                <div class="flex gap-2 ml-4">
+                <div class="flex flex-wrap gap-2 shrink-0">
                   <button
                     @click="restoreBackup(backup.dTag)"
-                    class="text-xs px-3 py-1 rounded transition-colors font-medium"
+                    class="text-xs px-3 py-1.5 rounded transition-colors font-medium"
                     :class="restoringBackup === backup.dTag
                       ? 'bg-zombie-green/20 text-zombie-green border border-zombie-green/50 cursor-wait'
                       : restoringBackup
@@ -591,7 +593,7 @@
                   </button>
                   <button
                     @click="deleteBackup(backup.dTag)"
-                    class="text-xs px-3 py-1 bg-red-700 hover:bg-red-600 rounded transition-colors"
+                    class="text-xs px-3 py-1.5 bg-red-700 hover:bg-red-600 rounded transition-colors"
                     :class="{ 'opacity-50 cursor-not-allowed': restoringBackup }"
                     :disabled="restoringBackup"
                     title="Delete this backup"
@@ -611,7 +613,7 @@
           </div>
 
           <!-- Backup Actions -->
-          <div class="flex gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <button
               @click="createManualBackup"
               :disabled="creatingBackup"
@@ -628,7 +630,7 @@
             </button>
             <button
               @click="deleteAllRelayData"
-              class="btn-danger text-sm ml-auto"
+              class="btn-danger text-sm sm:ml-auto"
             >
               Delete All Relay Data
             </button>
@@ -663,7 +665,7 @@
             No data is sent to any servers beyond standard Nostr relay communication.
           </p>
           <p class="text-gray-300">
-            Your keys remain secure in your Nostr extension.
+            Your keys remain secure in your Nostr signer.
           </p>
         </div>
 
@@ -702,17 +704,18 @@
     <Transition name="modal">
     <div
       v-if="zapModal.show"
-      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
       @click="closeZapModal"
     >
-      <div class="modal-panel bg-zombie-dark border border-gray-700 rounded-lg p-6 max-w-md w-full mx-4" @click.stop>
-        <div class="flex items-center justify-between mb-4">
+      <div class="modal-panel bg-zombie-dark border border-gray-700 rounded-lg p-5 sm:p-6 max-w-md w-full max-h-[90vh] overflow-y-auto" @click.stop>
+        <div class="flex items-center justify-between gap-2 mb-4">
           <h3 class="text-lg font-medium text-yellow-400 flex items-center gap-2">
             ⚡ Zap the Creator
           </h3>
           <button 
             @click="closeZapModal"
-            class="text-gray-400 hover:text-gray-200 text-xl"
+            class="w-9 h-9 grid place-items-center rounded-lg text-gray-400 hover:text-gray-200 hover:bg-white/5 text-xl"
+            aria-label="Close"
           >
             ×
           </button>
@@ -725,11 +728,11 @@
           
           <!-- QR Code -->
           <div class="flex justify-center">
-            <div class="bg-white p-4 rounded-lg">
+            <div class="bg-white p-3 sm:p-4 rounded-lg">
               <img 
                 :src="zapModal.qrCode" 
                 alt="Lightning Address QR Code"
-                class="w-48 h-48"
+                class="w-40 h-40 sm:w-48 sm:h-48"
               />
             </div>
           </div>
@@ -738,12 +741,12 @@
           <div class="space-y-2">
             <div class="text-sm text-gray-400">Lightning Address:</div>
             <div class="flex items-center gap-2">
-              <code class="bg-gray-800 px-3 py-2 rounded text-yellow-400 text-sm flex-grow text-center">
+              <code class="bg-gray-800 px-3 py-2 rounded text-yellow-400 text-xs sm:text-sm flex-1 min-w-0 break-all text-center">
                 {{ zapModal.lightningAddress }}
               </code>
               <button 
                 @click="copyLightningAddress"
-                class="bg-gray-700 hover:bg-gray-600 px-2 py-2 rounded"
+                class="shrink-0 bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded"
                 title="Copy Lightning Address"
               >
                 📋
@@ -752,16 +755,16 @@
           </div>
           
           <!-- Action Buttons -->
-          <div class="flex gap-3 mt-6">
+          <div class="flex flex-wrap sm:flex-nowrap gap-3 mt-6">
             <button 
               @click="zapOnNostr"
-              class="flex-1 bg-purple-700 hover:bg-purple-600 text-white px-4 py-2 rounded transition-colors"
+              class="flex-1 bg-purple-700 hover:bg-purple-600 text-white px-4 py-2.5 rounded transition-colors whitespace-nowrap"
             >
               Zap on Nostr
             </button>
             <button 
               @click="closeZapModal"
-              class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 px-4 py-2 rounded transition-colors"
+              class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 px-4 py-2.5 rounded transition-colors"
             >
               Close
             </button>
@@ -784,6 +787,7 @@ import Nip46Connection from '../components/Nip46Connection.vue';
 import { useRelaySync } from '../composables/useRelaySync';
 import relayBackupService from '../services/settings/relayBackupService';
 import syncManager from '../services/syncManager';
+import { getSignerDisplayLabel } from '../utils/signerEnvironment';
 
 export default {
   name: 'SettingsView',
@@ -847,6 +851,9 @@ export default {
     };
   },
   computed: {
+    signerDisplayLabel() {
+      return getSignerDisplayLabel(this.signingMethod) || 'Nostr Signer';
+    },
     isValidRelay() {
       if (!this.newRelay) return false;
 

@@ -8,14 +8,19 @@
       <div class="app-bg-grain"></div>
     </div>
 
-    <header ref="headerEl" :class="headerGlass" class="fixed top-0 left-0 right-0 z-40 transition-all duration-300" :key="forceUpdateKey">
-      <div class="container mx-auto px-4 transition-all duration-300" :class="headerPad">
-        <div class="flex items-center" :class="isLoginScreen ? 'justify-center' : 'justify-between'">
-          <div class="flex items-center gap-3 group cursor-pointer" @click="handleLogoClick">
-            <img src="/logo.svg" alt="Plebs vs Zombies" class="transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 drop-shadow-[0_0_14px_rgba(92,219,92,0.55)]" :class="[logoSize, { 'animate-lurch': zombieMode }]" />
-            <div class="flex flex-col">
+    <header
+      ref="headerEl"
+      :class="[headerGlass, { 'pt-8': signerEnv.isAmethyst }]"
+      class="fixed top-0 left-0 right-0 z-40 transition-all duration-300"
+      :key="forceUpdateKey"
+    >
+      <div class="container mx-auto px-3 sm:px-4 transition-all duration-300" :class="headerPad">
+        <div class="flex items-center gap-2" :class="isLoginScreen ? 'justify-center' : 'justify-between'">
+          <div class="flex items-center gap-2 sm:gap-3 min-w-0 group cursor-pointer" @click="handleLogoClick">
+            <img src="/logo.svg" alt="Plebs vs Zombies" class="shrink-0 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 drop-shadow-[0_0_14px_rgba(92,219,92,0.55)]" :class="[logoSize, { 'animate-lurch': zombieMode }]" />
+            <div class="flex flex-col min-w-0">
               <h1
-                class="transition-all duration-300 animate-flicker text-gradient"
+                class="transition-all duration-300 animate-flicker text-gradient truncate"
                 :class="brandSize"
               >
                 Plebs vs. Zombies
@@ -23,7 +28,7 @@
             </div>
           </div>
 
-          <div class="flex items-center">
+          <div class="flex items-center shrink-0">
             <!-- Desktop Navigation for signed-in users -->
             <nav v-if="isConnected" class="hidden xl:block">
               <ul class="flex gap-1.5 items-center">
@@ -144,7 +149,8 @@
               <div v-if="isConnected && userProfile" class="relative">
                 <button
                   @click="userDropdownOpen = !userDropdownOpen; moreDropdownOpen = false; refreshRelayStatus()"
-                  class="hover:bg-gray-800 rounded-lg transition-colors xl:ml-4"
+                  class="p-1 hover:bg-gray-800 rounded-lg transition-colors xl:ml-4"
+                  aria-label="Account menu"
                 >
                   <img
                     :src="userProfile?.picture || '/default-avatar.svg'"
@@ -158,10 +164,10 @@
               <Transition name="drop">
               <div
                 v-if="userDropdownOpen"
-                class="absolute right-0 mt-2 w-52 bg-zombie-dark/95 backdrop-blur-xl rounded-xl shadow-2xl border border-white/10 z-50 origin-top-right py-1.5"
+                class="absolute right-0 mt-2 w-56 max-w-[calc(100vw-1.5rem)] bg-zombie-dark/95 backdrop-blur-xl rounded-xl shadow-2xl border border-white/10 z-50 origin-top-right py-1.5"
               >
                 <div class="px-4 py-2 border-b border-white/10">
-                  <div class="font-medium text-white">{{ userProfile?.display_name || userProfile?.name || 'Anonymous' }}</div>
+                  <div class="font-medium text-white truncate">{{ userProfile?.display_name || userProfile?.name || 'Anonymous' }}</div>
                   <div class="text-sm text-gray-400 flex items-center">
                     <span class="truncate">{{ formatNpub(userProfile?.pubkey) }}</span>
                     <CopyButton :pubkey="userProfile?.pubkey" />
@@ -226,12 +232,13 @@
               <button
                 v-if="isConnected"
                 @click="mobileMenuOpen = !mobileMenuOpen; refreshRelayStatus()"
-                class="xl:hidden flex flex-col justify-center items-center w-8 h-8 border border-gray-600 rounded-lg hover:bg-gray-800 transition-colors ml-2"
+                class="xl:hidden flex flex-col justify-center items-center w-10 h-10 border border-gray-600 rounded-lg hover:bg-gray-800 transition-colors ml-1.5"
                 :class="{'bg-gray-800': mobileMenuOpen}"
+                aria-label="Toggle navigation menu"
               >
-                <span class="w-5 h-0.5 bg-white transition-all" :class="mobileMenuOpen ? 'rotate-45 translate-y-1' : ''"></span>
+                <span class="w-5 h-0.5 bg-white transition-all" :class="mobileMenuOpen ? 'rotate-45 translate-y-1.5' : ''"></span>
                 <span class="w-5 h-0.5 bg-white mt-1 transition-all" :class="mobileMenuOpen ? 'opacity-0' : ''"></span>
-                <span class="w-5 h-0.5 bg-white mt-1 transition-all" :class="mobileMenuOpen ? '-rotate-45 -translate-y-1' : ''"></span>
+                <span class="w-5 h-0.5 bg-white mt-1 transition-all" :class="mobileMenuOpen ? '-rotate-45 -translate-y-1.5' : ''"></span>
               </button>
             </div>
           </div>
@@ -249,74 +256,15 @@
         <Transition name="collapse">
         <nav
           v-if="isConnected && mobileMenuOpen"
-          class="xl:hidden mt-4 pt-4 border-t border-gray-700 max-h-[calc(100vh-6rem)] overflow-y-auto"
+          class="xl:hidden mt-3 pt-3 border-t border-gray-700 max-h-[calc(100vh-7rem)] overflow-y-auto"
         >
-          <!-- User Info Section (Mobile) -->
-          <div v-if="isConnected && userProfile" class="mb-4 p-3 bg-gray-800 rounded-lg">
-            <div class="flex items-center gap-3 mb-3">
-              <img
-                :src="userProfile?.picture || '/default-avatar.svg'"
-                :alt="userProfile?.name || userProfile?.display_name || 'User'"
-                class="w-10 h-10 rounded-full object-cover bg-gray-700"
-                @error="handleAvatarError"
-              />
-              <div class="flex-1 min-w-0">
-                <div class="font-medium text-white truncate">{{ userProfile?.display_name || userProfile?.name || 'Anonymous' }}</div>
-                <div class="text-sm text-gray-400 flex items-center">
-                  <span class="truncate">{{ formatNpub(userProfile?.pubkey) }}</span>
-                  <CopyButton :pubkey="userProfile?.pubkey" />
-                </div>
-                <div class="text-xs text-gray-500 mt-2 space-y-1">
-                  <div class="flex items-center gap-2">
-                    <span class="w-1.5 h-1.5 rounded-full bg-green-500 inline-block shrink-0"></span>
-                    {{ signerLabel }}
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <span class="w-1.5 h-1.5 rounded-full inline-block shrink-0" :class="relayStatus.connected > 0 ? 'bg-green-500' : 'bg-red-500'"></span>
-                    {{ relayStatus.connected }}/{{ relayStatus.total }} relays connected
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="pt-1 border-t border-white/10">
-              <div class="px-3 py-1.5 text-[11px] uppercase tracking-wide font-semibold text-gray-500">Theme</div>
-              <button
-                @click="setDarkerMode(false)"
-                :aria-pressed="!darkerMode"
-                class="w-full px-3 py-2 rounded-lg flex items-center gap-3 text-sm transition-colors text-left select-none"
-                :class="!darkerMode ? 'text-zombie-green font-medium' : 'text-gray-300 hover:text-white hover:bg-white/5'"
-              >
-                <span class="w-4 text-center text-[13px]">🌘</span>
-                <span>Dark Mode</span>
-                <span v-if="!darkerMode" class="ml-auto text-zombie-green text-[13px]">✓</span>
-              </button>
-              <button
-                @click="setDarkerMode(true)"
-                :aria-pressed="darkerMode"
-                class="w-full px-3 py-2 rounded-lg flex items-center gap-3 text-sm transition-colors text-left select-none"
-                :class="darkerMode ? 'text-zombie-green font-medium' : 'text-gray-300 hover:text-white hover:bg-white/5'"
-              >
-                <span class="w-4 text-center text-[13px]">🌑</span>
-                <span>Darker Mode</span>
-                <span v-if="darkerMode" class="ml-auto text-zombie-green text-[13px]">✓</span>
-              </button>
-            </div>
-            <button
-              @click="logout"
-              class="w-full px-3 py-2.5 rounded-lg flex items-center gap-2.5 text-sm text-red-300 select-none text-left transition-colors duration-150 hover:bg-white/5 hover:text-red-200"
-            >
-              <span>🚪</span>
-              <span>Logout</span>
-            </button>
-          </div>
-
-          <ul class="space-y-2">
+          <ul class="space-y-1">
             <li>
               <a
                 href="#"
                 @click.prevent="setActiveView('dashboard'); mobileMenuOpen = false"
                 :class="{'text-zombie-green bg-zombie-green/10 shadow-[0_0_18px_rgba(92,219,92,0.15)]': activeView === 'dashboard' && !isScoutMode}"
-                class="block px-4 py-3 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
+                class="block px-3.5 py-2.5 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
               >
                 Dashboard
               </a>
@@ -326,7 +274,7 @@
                 href="#"
                 @click.prevent="setActiveView('hunting'); mobileMenuOpen = false"
                 :class="{'text-zombie-green bg-zombie-green/10 shadow-[0_0_18px_rgba(92,219,92,0.15)]': activeView === 'hunting'}"
-                class="block px-4 py-4 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors font-bold text-lg border-2 border-zombie-green/30"
+                class="block px-3.5 py-3 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors font-bold text-base border border-zombie-green/35"
               >
                 🧟 Hunt Zombies
               </a>
@@ -336,7 +284,7 @@
                 href="#"
                 @click.prevent="setActiveView('follows'); mobileMenuOpen = false"
                 :class="{'text-zombie-green bg-zombie-green/10 shadow-[0_0_18px_rgba(92,219,92,0.15)]': activeView === 'follows'}"
-                class="block px-4 py-3 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
+                class="block px-3.5 py-2.5 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
               >
                 Follows
               </a>
@@ -346,7 +294,7 @@
                 href="#"
                 @click.prevent="setActiveView('backups'); mobileMenuOpen = false"
                 :class="{'text-zombie-green bg-zombie-green/10 shadow-[0_0_18px_rgba(92,219,92,0.15)]': activeView === 'backups'}"
-                class="block px-4 py-3 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
+                class="block px-3.5 py-2.5 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
               >
                 Backups
               </a>
@@ -356,14 +304,14 @@
                 href="#"
                 @click.prevent="setActiveView('settings'); mobileMenuOpen = false"
                 :class="{'text-zombie-green bg-zombie-green/10 shadow-[0_0_18px_rgba(92,219,92,0.15)]': activeView === 'settings'}"
-                class="block px-4 py-3 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
+                class="block px-3.5 py-2.5 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
               >
                 Settings
               </a>
             </li>
 
             <li class="pt-2 mt-2 border-t border-gray-700/50">
-              <span class="block px-4 pt-1 pb-1 text-xs font-semibold uppercase tracking-wider text-gray-500">
+              <span class="block px-3.5 pt-0.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                 More
               </span>
             </li>
@@ -372,7 +320,7 @@
                 href="#"
                 @click.prevent="setActiveView('zombieCheck'); mobileMenuOpen = false"
                 :class="{'text-zombie-green bg-zombie-green/10 shadow-[0_0_18px_rgba(92,219,92,0.15)]': activeView === 'zombieCheck' && !isScoutMode}"
-                class="block px-4 py-3 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
+                class="block px-3.5 py-2.5 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
               >
                 Zombie Check
               </a>
@@ -382,7 +330,7 @@
                 href="#"
                 @click.prevent="showScoutModeMenu(); mobileMenuOpen = false"
                 :class="{'text-zombie-green bg-zombie-green/10 shadow-[0_0_18px_rgba(92,219,92,0.15)]': isScoutMode}"
-                class="block px-4 py-3 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
+                class="block px-3.5 py-2.5 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
               >
                 Scout Mode
               </a>
@@ -392,12 +340,68 @@
                 href="#"
                 @click.prevent="setActiveView('resurrector'); mobileMenuOpen = false"
                 :class="{'text-zombie-green bg-zombie-green/10 shadow-[0_0_18px_rgba(92,219,92,0.15)]': activeView === 'resurrector' && !isScoutMode}"
-                class="block px-4 py-3 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
+                class="block px-3.5 py-2.5 rounded-lg hover:bg-gray-800 hover:text-zombie-green transition-colors"
               >
                 Resurrector
               </a>
             </li>
           </ul>
+
+          <!-- User Info & Quick Controls (Mobile) -->
+          <div v-if="isConnected && userProfile" class="mt-3 p-3 bg-gray-800/80 rounded-lg border border-white/5">
+            <div class="flex items-center gap-3 mb-2.5">
+              <img
+                :src="userProfile?.picture || '/default-avatar.svg'"
+                :alt="userProfile?.name || userProfile?.display_name || 'User'"
+                class="w-9 h-9 rounded-full object-cover bg-gray-700 shrink-0"
+                @error="handleAvatarError"
+              />
+              <div class="flex-1 min-w-0">
+                <div class="font-medium text-sm text-white truncate">{{ userProfile?.display_name || userProfile?.name || 'Anonymous' }}</div>
+                <div class="text-xs text-gray-400 flex items-center">
+                  <span class="truncate">{{ formatNpub(userProfile?.pubkey) }}</span>
+                  <CopyButton :pubkey="userProfile?.pubkey" />
+                </div>
+              </div>
+            </div>
+            <div class="text-xs text-gray-400 space-y-1 mb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-green-500 inline-block shrink-0"></span>
+                <span>{{ signerLabel }}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full inline-block shrink-0" :class="relayStatus.connected > 0 ? 'bg-green-500' : 'bg-red-500'"></span>
+                <span>{{ relayStatus.connected }}/{{ relayStatus.total }} relays connected</span>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
+              <button
+                @click="setDarkerMode(false)"
+                :aria-pressed="!darkerMode"
+                class="px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs transition-colors select-none border"
+                :class="!darkerMode ? 'text-zombie-green font-medium border-zombie-green/40 bg-zombie-green/10' : 'text-gray-300 border-white/10 hover:text-white hover:bg-white/5'"
+              >
+                <span>🌗</span>
+                <span>Dark</span>
+              </button>
+              <button
+                @click="setDarkerMode(true)"
+                :aria-pressed="darkerMode"
+                class="px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs transition-colors select-none border"
+                :class="darkerMode ? 'text-zombie-green font-medium border-zombie-green/40 bg-zombie-green/10' : 'text-gray-300 border-white/10 hover:text-white hover:bg-white/5'"
+              >
+                <span>🌑</span>
+                <span>Darker</span>
+              </button>
+              <button
+                @click="logout"
+                class="ml-auto px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs text-red-300 select-none transition-colors duration-150 hover:bg-white/5 hover:text-red-200"
+              >
+                <span>🚪</span>
+                <span>Logout</span>
+              </button>
+            </div>
+          </div>
         </nav>
         </Transition>
 
@@ -421,7 +425,7 @@
     </header>
 
     <main
-      class="container mx-auto px-4 py-8 flex-grow"
+      class="container mx-auto px-3 sm:px-4 py-5 sm:py-8 flex-grow"
       :style="{ marginTop: headerHeight + 'px' }"
     >
       <!-- Scout Mode View -->
@@ -438,24 +442,137 @@
       <!-- Login Screen -->
       <div v-else-if="!isConnected">
         <!-- Login Card -->
-        <div class="card max-w-2xl mx-auto mt-2 mb-12 animate-fade-up">
-          <div class="text-center mb-8">
+        <div class="card max-w-2xl mx-auto mt-1 sm:mt-2 mb-10 sm:mb-12 animate-fade-up">
+          <div class="text-center mb-6 sm:mb-8">
             <div class="relative inline-block mb-2 animate-float">
               <div class="absolute inset-0 -m-10 rounded-full bg-zombie-green/15 blur-3xl" aria-hidden="true"></div>
-              <div class="relative text-7xl drop-shadow-[0_0_24px_rgba(92,219,92,0.5)]">🧟‍♂️</div>
+              <div class="relative text-6xl sm:text-7xl drop-shadow-[0_0_24px_rgba(92,219,92,0.5)]">🧟‍♂️</div>
             </div>
-            <h2 class="text-3xl sm:text-4xl mb-4 text-gradient">Connect to start hunting zombies!</h2>
-            <p class="text-gray-300">Connect with a browser extension or remote signer to get started.</p>
+            <h2 class="text-2xl sm:text-4xl mb-3 sm:mb-4 text-gradient">Connect to start hunting zombies!</h2>
+            <p class="text-sm sm:text-base text-gray-300">{{ signerEnv.loginSubtitle }}</p>
             <p class="text-xs text-zombie-moss mt-3">Not a game — a Nostr utility for cleaning up your real follow list.</p>
-            <p class="text-xs text-gray-500 mt-1.5">A desktop browser is recommended for best results.</p>
+            <p v-if="!signerEnv.isInClientBrowser" class="text-xs text-gray-500 mt-1.5">
+              A desktop browser is recommended for very large follow lists.
+            </p>
           </div>
 
-          <div class="space-y-3 mb-6">
-            <!-- Browser Extension: one click connects -->
+          <!-- In-client Nostr browser with built-in NIP-07 signer (e.g. Amethyst) -->
+          <div v-if="signerEnv.collapseAlternativeSigners" class="space-y-4 mb-6">
             <button
               @click="handleExtensionConnect"
               :disabled="isConnecting"
-              class="w-full flex items-center gap-4 p-4 rounded-xl border text-left transition-all duration-200 bg-black/20 hover:-translate-y-px disabled:opacity-60"
+              class="w-full p-4 sm:p-5 rounded-2xl border-2 border-zombie-green/60 bg-gradient-to-br from-zombie-green/15 via-pleb-purple/10 to-black/30 hover:border-zombie-green hover:shadow-[0_0_28px_rgba(92,219,92,0.28)] active:scale-[0.99] text-left transition-all duration-200 disabled:opacity-60"
+            >
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-green-300 bg-green-950/70 border border-green-500/40 px-2.5 py-1 rounded-full">
+                  <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+                  {{ signerEnv.clientName ? `${signerEnv.clientName} built-in signer ready` : 'Built-in Nostr signer ready' }}
+                </span>
+                <span class="text-xs font-medium text-zombie-green shrink-0">One tap</span>
+              </div>
+
+              <div class="flex items-center gap-3 sm:gap-4">
+                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl grid place-items-center text-xl sm:text-2xl shrink-0 bg-zombie-green/20 border border-zombie-green/35">
+                  <span v-if="isConnecting && connectingMethod === 'nip07'" class="spinner-md border-zombie-green"></span>
+                  <span v-else>⚡</span>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-base sm:text-xl font-bold text-white leading-snug">
+                    {{ isConnecting && connectingMethod === 'nip07' ? 'Waiting for approval…' : signerEnv.nip07Title }}
+                  </div>
+                  <p class="text-xs sm:text-sm text-gray-300 mt-0.5 leading-snug">
+                    {{ isConnecting && connectingMethod === 'nip07' ? signerEnv.nip07ConnectingText : signerEnv.nip07Subtitle }}
+                  </p>
+                </div>
+                <span
+                  v-if="!(isConnecting && connectingMethod === 'nip07')"
+                  class="shrink-0 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-zombie-green/20 border border-zombie-green/40 grid place-items-center text-zombie-green font-bold text-sm sm:text-base"
+                  aria-hidden="true"
+                >
+                  →
+                </span>
+              </div>
+            </button>
+
+            <p class="text-center text-xs text-gray-400 px-2">
+              No extension, bunker, or key pasting needed — your keys stay safely inside {{ signerEnv.clientName || 'your Nostr app' }}.
+            </p>
+
+            <!-- Inline error (replaces alert) -->
+            <div v-if="loginError" class="p-3.5 rounded-xl border border-red-500/50 bg-red-950/40 text-sm text-red-200 break-words animate-fade-up">
+              {{ loginError }}
+            </div>
+
+            <!-- Collapsible alternative signers -->
+            <div class="pt-1 text-center">
+              <button
+                @click="showOtherSignInOptions = !showOtherSignInOptions"
+                class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-200 transition-colors py-1.5 px-3 rounded-lg hover:bg-white/5"
+                :aria-expanded="showOtherSignInOptions"
+              >
+                <span>{{ showOtherSignInOptions ? 'Hide other sign-in options' : 'Use a different sign-in method' }}</span>
+                <span class="transition-transform duration-200" :class="{ 'rotate-180': showOtherSignInOptions }">▾</span>
+              </button>
+
+              <Transition name="collapse">
+                <div v-if="showOtherSignInOptions" class="mt-3 space-y-3 text-left">
+                  <button
+                    @click="openNip46Setup"
+                    :disabled="isConnecting"
+                    class="w-full flex items-center gap-3.5 sm:gap-4 p-3.5 sm:p-4 rounded-xl border border-pleb-blue/40 text-left transition-all duration-200 bg-black/20 hover:border-pleb-blue hover:shadow-[0_0_24px_rgba(30,144,255,0.25)]"
+                  >
+                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl grid place-items-center text-xl sm:text-2xl flex-shrink-0 bg-pleb-blue/15">
+                      <span v-if="isConnecting && connectingMethod === 'nip46'" class="spinner-md border-pleb-blue"></span>
+                      <span v-else>🔑</span>
+                    </div>
+                    <div class="flex-grow min-w-0">
+                      <span class="text-base sm:text-lg font-semibold text-gray-100">Remote Signer (NIP-46)</span>
+                      <p class="text-xs sm:text-sm text-gray-400 mt-0.5">Connect Amber or another bunker URL / QR</p>
+                    </div>
+                  </button>
+
+                  <div class="pt-1 text-center">
+                    <button
+                      @click="showNsecLogin = !showNsecLogin"
+                      class="text-xs text-gray-500 hover:text-gray-300 transition-colors py-1.5 px-2"
+                    >
+                      {{ showNsecLogin ? 'Hide private key sign-in' : 'Or sign in with your private key' }}
+                    </button>
+                  </div>
+                </div>
+              </Transition>
+            </div>
+          </div>
+
+          <!-- Standard / Mobile browser sign-in cards -->
+          <div v-else class="space-y-3 mb-6">
+            <!-- Mobile without NIP-07: promote Remote Signer first -->
+            <button
+              v-if="signerEnv.preferRemoteSigner"
+              @click="openNip46Setup"
+              :disabled="isConnecting"
+              class="w-full flex items-center gap-3.5 sm:gap-4 p-4 rounded-xl border border-pleb-blue/60 text-left transition-all duration-200 bg-pleb-blue/10 hover:border-pleb-blue hover:shadow-[0_0_24px_rgba(30,144,255,0.25)] hover:-translate-y-px"
+            >
+              <div class="w-11 h-11 rounded-xl grid place-items-center text-2xl flex-shrink-0 bg-pleb-blue/20">
+                <span v-if="isConnecting && connectingMethod === 'nip46'" class="spinner-md border-pleb-blue"></span>
+                <span v-else>🔑</span>
+              </div>
+              <div class="flex-grow min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-base sm:text-lg font-semibold text-gray-100">Remote Signer</span>
+                  <span class="inline-flex items-center text-[11px] font-medium text-pleb-blue bg-pleb-blue/15 border border-pleb-blue/40 px-2 py-0.5 rounded-full">
+                    recommended
+                  </span>
+                </div>
+                <p class="text-xs sm:text-sm text-gray-300 mt-0.5">Connect Amber, nsec.app, or another NIP-46 bunker</p>
+              </div>
+            </button>
+
+            <!-- NIP-07 Signer (Desktop Extension or Mobile/In-Client Signer) -->
+            <button
+              @click="handleExtensionConnect"
+              :disabled="isConnecting"
+              class="w-full flex items-center gap-3.5 sm:gap-4 p-4 rounded-xl border text-left transition-all duration-200 bg-black/20 hover:-translate-y-px disabled:opacity-60"
               :class="hasNip07
                 ? 'border-pleb-purple/50 hover:border-pleb-purple hover:shadow-[0_0_24px_rgba(192,132,252,0.25)]'
                 : 'border-white/10 hover:border-white/25'"
@@ -467,71 +584,82 @@
               </div>
               <div class="flex-grow min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-lg font-semibold text-gray-100">
-                    {{ isConnecting && connectingMethod === 'nip07' ? 'Connecting…' : 'Browser Extension' }}
+                  <span class="text-base sm:text-lg font-semibold text-gray-100">
+                    {{ isConnecting && connectingMethod === 'nip07' ? 'Connecting…' : signerEnv.nip07Title }}
                   </span>
                   <span v-if="hasNip07 && !(isConnecting && connectingMethod === 'nip07')"
                         class="inline-flex items-center gap-1 text-[11px] font-medium text-green-300 bg-green-900/40 border border-green-500/30 px-2 py-0.5 rounded-full">
                     <span class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"></span>
-                    detected
+                    {{ signerEnv.nip07Badge }}
                   </span>
                 </div>
-                <p class="text-sm text-gray-400 mt-0.5">
-                  <template v-if="isConnecting && connectingMethod === 'nip07'">Approve the request in your extension…</template>
-                  <template v-else-if="hasNip07">One click to connect</template>
-                  <template v-else>Sidecar, Alby, or any NIP-07 extension</template>
+                <p class="text-xs sm:text-sm text-gray-400 mt-0.5">
+                  {{ isConnecting && connectingMethod === 'nip07' ? signerEnv.nip07ConnectingText : signerEnv.nip07Subtitle }}
                 </p>
               </div>
             </button>
 
-            <!-- Install hints when no extension is present -->
+            <!-- Install / client-browser hints when no NIP-07 signer is present -->
             <div v-if="showInstallHints" class="p-4 rounded-xl border border-pleb-blue/40 bg-pleb-blue/5 text-sm animate-fade-up">
-              <p class="font-semibold text-pleb-blue mb-1.5">Need a Nostr extension?</p>
-              <p class="text-gray-300">
-                Install
-                <a href="https://sidecar.top/" target="_blank" rel="noopener noreferrer" class="text-pleb-blue underline hover:no-underline">Sidecar</a>,
-                <a href="https://getalby.com/" target="_blank" rel="noopener noreferrer" class="text-pleb-blue underline hover:no-underline">Alby</a>
-                or
-                <a href="https://chromewebstore.google.com/detail/nos2x/kpgefcfmnafjgpblomihpgmejjdanjjp" target="_blank" rel="noopener noreferrer" class="text-pleb-blue underline hover:no-underline">nos2x</a>,
-                then refresh this page.
-              </p>
+              <template v-if="signerEnv.isMobile">
+                <p class="font-semibold text-pleb-blue mb-1.5">Want one-tap sign-in on mobile?</p>
+                <p class="text-gray-300">
+                  Open this page inside a Nostr client browser with a built-in signer like
+                  <strong class="text-white">Amethyst</strong> (Android) or
+                  <strong class="text-white">Nostore</strong> (iOS Safari), or use
+                  <strong class="text-white">Remote Signer</strong> above.
+                </p>
+              </template>
+              <template v-else>
+                <p class="font-semibold text-pleb-blue mb-1.5">Need a Nostr extension?</p>
+                <p class="text-gray-300">
+                  Install
+                  <a href="https://sidecar.top/" target="_blank" rel="noopener noreferrer" class="text-pleb-blue underline hover:no-underline">Sidecar</a>,
+                  <a href="https://getalby.com/" target="_blank" rel="noopener noreferrer" class="text-pleb-blue underline hover:no-underline">Alby</a>
+                  or
+                  <a href="https://chromewebstore.google.com/detail/nos2x/kpgefcfmnafjgpblomihpgmejjdanjjp" target="_blank" rel="noopener noreferrer" class="text-pleb-blue underline hover:no-underline">nos2x</a>,
+                  then refresh this page.
+                </p>
+              </template>
             </div>
 
-            <!-- Remote Signer: opens the bunker / QR flow -->
+            <!-- Remote Signer (Desktop order: second) -->
             <button
+              v-if="!signerEnv.preferRemoteSigner"
               @click="openNip46Setup"
               :disabled="isConnecting"
-              class="w-full flex items-center gap-4 p-4 rounded-xl border border-pleb-blue/40 text-left transition-all duration-200 bg-black/20 hover:border-pleb-blue hover:shadow-[0_0_24px_rgba(30,144,255,0.25)] hover:-translate-y-px"
+              class="w-full flex items-center gap-3.5 sm:gap-4 p-4 rounded-xl border border-pleb-blue/40 text-left transition-all duration-200 bg-black/20 hover:border-pleb-blue hover:shadow-[0_0_24px_rgba(30,144,255,0.25)] hover:-translate-y-px"
             >
               <div class="w-11 h-11 rounded-xl grid place-items-center text-2xl flex-shrink-0 bg-pleb-blue/15">
                 <span v-if="isConnecting && connectingMethod === 'nip46'" class="spinner-md border-pleb-blue"></span>
                 <span v-else>🔑</span>
               </div>
               <div class="flex-grow min-w-0">
-                <span class="text-lg font-semibold text-gray-100">Remote Signer</span>
-                <p class="text-sm text-gray-400 mt-0.5">Scan a QR or paste a bunker URL</p>
+                <span class="text-base sm:text-lg font-semibold text-gray-100">Remote Signer</span>
+                <p class="text-xs sm:text-sm text-gray-400 mt-0.5">Scan a QR or paste a bunker URL</p>
               </div>
             </button>
 
             <!-- Inline error (replaces alert) -->
-            <div v-if="loginError" class="p-3 rounded-xl border border-red-500/50 bg-red-950/40 text-sm text-red-200 animate-fade-up">
+            <div v-if="loginError" class="p-3.5 rounded-xl border border-red-500/50 bg-red-950/40 text-sm text-red-200 break-words animate-fade-up">
               {{ loginError }}
             </div>
           </div>
 
           <!-- nsec login -->
-          <div class="pt-2 text-center">
+          <div class="pt-1 text-center">
             <button
+              v-if="!signerEnv.collapseAlternativeSigners"
               @click="showNsecLogin = !showNsecLogin"
-              class="text-xs text-gray-500 hover:text-gray-400 transition-colors mb-3"
+              class="text-xs text-gray-500 hover:text-gray-400 transition-colors mb-3 py-1.5 px-2"
             >
               {{ showNsecLogin ? 'Hide private key sign-in' : 'Or sign in with your private key' }}
             </button>
             <Transition name="collapse">
-            <div v-if="showNsecLogin">
+            <div v-if="showNsecLogin" class="mt-2">
               <div class="text-center mb-3">
                 <div class="text-2xl text-yellow-400 mb-2" aria-hidden="true">⚠️</div>
-                <p class="text-sm text-yellow-300/80">Your key is only used locally to sign events and is never stored or sent anywhere. Password-encrypted keys (NIP-49) are decrypted locally too.</p>
+                <p class="text-xs sm:text-sm text-yellow-300/80">Your key is only used locally to sign events and is never stored or sent anywhere. Password-encrypted keys (NIP-49) are decrypted locally too.</p>
               </div>
               <input
                 v-if="nsecInput.startsWith('ncryptsec1')"
@@ -542,19 +670,19 @@
                 :disabled="isConnecting"
                 @keyup.enter="connectWithNsec"
               />
-              <div class="flex gap-2">
+              <div class="flex flex-col sm:flex-row gap-2">
                 <input
                   v-model="nsecInput"
                   type="password"
                   placeholder="nsec1… or ncryptsec1…"
-                  class="input flex-1 font-mono text-sm"
+                  class="input flex-1 min-w-0 font-mono text-sm"
                   :disabled="isConnecting"
                   @keyup.enter="connectWithNsec"
                 />
                 <button
                   @click="connectWithNsec"
                   :disabled="isConnecting || !nsecInput.trim()"
-                  class="btn-secondary px-5 whitespace-nowrap"
+                  class="btn-secondary w-full sm:w-auto px-5 whitespace-nowrap"
                 >
                   <span v-if="isConnecting">Signing in...</span>
                   <span v-else>Sign in</span>
@@ -746,28 +874,28 @@
     <Transition name="drop">
       <div
         v-if="scanDockVisible"
-        class="fixed bottom-5 right-5 left-4 sm:left-auto sm:w-[36rem] z-40 bg-zombie-dark/95 backdrop-blur-xl rounded-xl border border-white/10 shadow-2xl overflow-hidden"
+        class="fixed bottom-3 right-3 left-3 sm:bottom-5 sm:right-5 sm:left-auto sm:w-[36rem] z-40 bg-zombie-dark/95 backdrop-blur-xl rounded-xl border border-white/10 shadow-2xl overflow-hidden"
         role="status"
       >
-        <div class="flex items-center gap-3 px-5 py-4 sm:px-6 sm:py-5">
+        <div class="flex items-center gap-2.5 sm:gap-3 px-3.5 py-3 sm:px-6 sm:py-5">
           <button
-            class="flex-1 min-w-0 flex items-center gap-3 text-left group"
+            class="flex-1 min-w-0 flex items-center gap-2.5 sm:gap-3 text-left group"
             :title="scan.status === 'running' ? 'Show scan progress' : 'Show results'"
             @click="openScan"
           >
-            <span class="text-3xl sm:text-4xl shrink-0" :class="{ 'animate-lurch': scan.status === 'running' }">{{ scanDockIcon }}</span>
+            <span class="text-2xl sm:text-4xl shrink-0" :class="{ 'animate-lurch': scan.status === 'running' }">{{ scanDockIcon }}</span>
             <span class="min-w-0">
-              <span class="block text-lg sm:text-xl font-medium text-white truncate group-hover:text-zombie-green transition-colors">{{ scanDockTitle }}</span>
+              <span class="block text-sm sm:text-xl font-medium text-white truncate group-hover:text-zombie-green transition-colors">{{ scanDockTitle }}</span>
               <span
                 v-if="scan.status === 'running' && scan.progress?.stage"
-                class="block text-sm sm:text-base text-gray-400 truncate"
+                class="block text-xs sm:text-base text-gray-400 truncate"
               >{{ scan.progress.stage }}</span>
-              <span class="block text-base sm:text-lg text-gray-300 truncate">{{ scanDockDetail }}</span>
+              <span class="block text-xs sm:text-lg text-gray-300 truncate">{{ scanDockDetail }}</span>
             </span>
           </button>
           <button
             v-if="scan.status === 'running'"
-            class="shrink-0 text-base sm:text-lg font-medium px-4 py-2 sm:px-5 sm:py-2.5 rounded-lg bg-red-600 text-white hover:bg-red-500 active:scale-95 transition shadow-lg shadow-red-600/30"
+            class="shrink-0 text-sm sm:text-lg font-medium px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-lg bg-red-600 text-white hover:bg-red-500 active:scale-95 transition shadow-lg shadow-red-600/30"
             title="Stop scan"
             @click="stopBackgroundScan"
           >
@@ -805,19 +933,20 @@
     <Transition name="modal">
     <div
       v-if="showNip46Setup"
-      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-3 sm:p-4"
       @click="closeNip46Setup"
     >
       <div class="modal-panel bg-zombie-dark border border-gray-700 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto" @click.stop>
-        <div class="p-6">
-          <div class="flex items-center justify-between mb-6">
-            <div>
-              <h2 class="text-2xl font-bold text-gray-100">Setup Remote Signer</h2>
-              <p class="text-gray-400 mt-1">Connect to your NIP-46 bunker to continue</p>
+        <div class="p-4 sm:p-6">
+          <div class="flex items-start justify-between gap-3 mb-5 sm:mb-6">
+            <div class="min-w-0">
+              <h2 class="text-xl sm:text-2xl font-bold text-gray-100">Setup Remote Signer</h2>
+              <p class="text-sm text-gray-400 mt-1">Connect to your NIP-46 bunker to continue</p>
             </div>
             <button
               @click="closeNip46Setup"
-              class="text-gray-400 hover:text-gray-200 text-2xl leading-none"
+              class="shrink-0 w-9 h-9 grid place-items-center rounded-lg text-gray-400 hover:text-gray-200 hover:bg-white/5 text-2xl leading-none"
+              aria-label="Close"
             >
               ×
             </button>
@@ -841,24 +970,24 @@
             <span class="hidden sm:inline"> | </span>
             <span class="block sm:inline">Made with 🧠 for the Nostr community</span>
           </p>
-          <div class="flex flex-nowrap gap-1 sm:gap-1.5 overflow-x-auto max-w-full">
+          <div class="flex flex-wrap justify-center gap-2 max-w-full">
             <a
               href="https://jumble.social/users/npub1pvz2c9z4pau26xdwfya24d0qhn6ne8zp9vwjuyxw629wkj9vh5lsrrsd4h"
               target="_blank"
-              class="text-xs px-2 sm:px-2.5 py-1 bg-black/40 hover:bg-black/60 text-pleb-purple border border-pleb-purple/30 rounded-full transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              class="text-xs px-2.5 py-1.5 bg-black/40 hover:bg-black/60 text-pleb-purple border border-pleb-purple/30 rounded-full transition-colors inline-flex items-center gap-1 whitespace-nowrap"
             >
               Nostr 🤙
             </a>
             <button
               @click="showZapModal"
-              class="text-xs px-2 sm:px-2.5 py-1 bg-black/40 hover:bg-black/60 text-pleb-gold border border-pleb-gold/30 rounded-full transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              class="text-xs px-2.5 py-1.5 bg-black/40 hover:bg-black/60 text-pleb-gold border border-pleb-gold/30 rounded-full transition-colors inline-flex items-center gap-1 whitespace-nowrap"
             >
               ⚡ Zap
             </button>
             <a
               href="https://github.com/dmnyc/plebs-vs-zombies"
               target="_blank"
-              class="text-xs px-2 sm:px-2.5 py-1 bg-black/40 hover:bg-black/60 text-gray-300 border border-white/15 rounded-full transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              class="text-xs px-2.5 py-1.5 bg-black/40 hover:bg-black/60 text-gray-300 border border-white/15 rounded-full transition-colors inline-flex items-center gap-1 whitespace-nowrap"
             >
               GitHub 🤓
             </a>
@@ -871,17 +1000,18 @@
     <Transition name="modal">
     <div
       v-if="zapModal.show"
-      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
       @click="closeZapModal"
     >
-      <div class="modal-panel bg-zombie-dark border border-gray-700 rounded-lg p-6 max-w-md w-full mx-4" @click.stop>
-        <div class="flex items-center justify-between mb-4">
+      <div class="modal-panel bg-zombie-dark border border-gray-700 rounded-lg p-5 sm:p-6 max-w-md w-full max-h-[90vh] overflow-y-auto" @click.stop>
+        <div class="flex items-center justify-between gap-2 mb-4">
           <h3 class="text-lg font-medium text-yellow-400 flex items-center gap-2">
             ⚡ Zap the Creator
           </h3>
           <button
             @click="closeZapModal"
-            class="text-gray-400 hover:text-gray-200 text-xl"
+            class="w-9 h-9 grid place-items-center rounded-lg text-gray-400 hover:text-gray-200 hover:bg-white/5 text-xl"
+            aria-label="Close"
           >
             ×
           </button>
@@ -894,11 +1024,11 @@
 
           <!-- QR Code -->
           <div class="flex justify-center">
-            <div class="bg-white p-4 rounded-lg">
+            <div class="bg-white p-3 sm:p-4 rounded-lg">
               <img
                 :src="zapModal.qrCode"
                 alt="Lightning Address QR Code"
-                class="w-48 h-48"
+                class="w-40 h-40 sm:w-48 sm:h-48"
               />
             </div>
           </div>
@@ -907,12 +1037,12 @@
           <div class="space-y-2">
             <div class="text-sm text-gray-400">Lightning Address:</div>
             <div class="flex items-center gap-2">
-              <code class="bg-gray-800 px-3 py-2 rounded text-yellow-400 text-sm flex-grow text-center">
+              <code class="bg-gray-800 px-3 py-2 rounded text-yellow-400 text-xs sm:text-sm flex-1 min-w-0 break-all text-center">
                 {{ zapModal.lightningAddress }}
               </code>
               <button
                 @click="copyLightningAddress($event)"
-                class="bg-gray-700 hover:bg-gray-600 px-2 py-2 rounded"
+                class="shrink-0 bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded"
                 title="Copy Lightning Address"
               >
                 📋
@@ -921,16 +1051,16 @@
           </div>
 
           <!-- Action Buttons -->
-          <div class="flex gap-3 mt-6">
+          <div class="flex flex-wrap sm:flex-nowrap gap-3 mt-6">
             <button
               @click="zapOnNostr"
-              class="flex-1 bg-purple-700 hover:bg-purple-600 text-white px-4 py-2 rounded transition-colors"
+              class="flex-1 bg-purple-700 hover:bg-purple-600 text-white px-4 py-2.5 rounded transition-colors whitespace-nowrap"
             >
               Zap on Nostr
             </button>
             <button
               @click="closeZapModal"
-              class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 px-4 py-2 rounded transition-colors"
+              class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 px-4 py-2.5 rounded transition-colors"
             >
               Close
             </button>
@@ -953,15 +1083,16 @@
   <Transition name="modal">
   <div
     v-if="showScoutModal"
-    class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+    class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
     @click="closeScoutModal"
   >
-    <div class="modal-panel bg-zombie-dark border border-gray-700 rounded-lg p-6 max-w-md w-full mx-4" @click.stop>
-      <div class="flex items-center justify-between mb-4">
+    <div class="modal-panel bg-zombie-dark border border-gray-700 rounded-lg p-5 sm:p-6 max-w-md w-full max-h-[90vh] overflow-y-auto" @click.stop>
+      <div class="flex items-center justify-between gap-2 mb-4">
         <h3 class="text-lg font-medium text-yellow-400">👁️🔍 Start Scout Mode</h3>
         <button
           @click="closeScoutModal"
-          class="text-gray-400 hover:text-gray-200 text-2xl leading-none"
+          class="w-9 h-9 grid place-items-center rounded-lg text-gray-400 hover:text-gray-200 hover:bg-white/5 text-2xl leading-none"
+          aria-label="Close"
         >
           ×
         </button>
@@ -1014,7 +1145,7 @@
   <Transition name="drop">
     <div
       v-if="eggToast.show"
-      class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-gray-800/95 backdrop-blur border border-zombie-green/50 text-gray-100 px-5 py-3 rounded-xl shadow-2xl text-sm font-semibold animate-fade-up"
+      class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] max-w-[calc(100vw-2rem)] text-center bg-gray-800/95 backdrop-blur border border-zombie-green/50 text-gray-100 px-4 sm:px-5 py-3 rounded-xl shadow-2xl text-sm font-semibold animate-fade-up"
     >
       {{ eggToast.message }}
     </div>
@@ -1047,6 +1178,7 @@ import { nip19, finalizeEvent, getPublicKey } from 'nostr-tools';
 import { decrypt as nip49Decrypt } from 'nostr-tools/nip49';
 import { Analytics } from '@vercel/analytics/vue';
 import { baseVersion } from './utils/version';
+import { detectSignerEnvironment, getSignerDisplayLabel } from './utils/signerEnvironment';
 
 // Read before first render (data() initializer) so the theme class lands on
 // <html> synchronously at created() — no flash of color on reload
@@ -1086,7 +1218,8 @@ export default {
       moreDropdownOpen: false,
       userProfile: null,
       loginSigningMethod: 'nip07', // Default to NIP-07 for login
-      hasNip07: false, // NIP-07 extension detected in this browser
+      signerEnv: detectSignerEnvironment(),
+      showOtherSignInOptions: false,
       showInstallHints: false,
       loginError: '',
       connectingMethod: null, // Which card is spinning: 'nip07' | 'nip46' | 'nsec'
@@ -1161,10 +1294,14 @@ export default {
       // space on mobile (worse than the overscroll bounce it prevented),
       // and unlike the header it doesn't need bounce-prevention badly
       // enough to justify that cost.
-      headerHeight: 90
+      headerHeight: 90,
+      signerDetectTimers: []
     }
   },
   computed: {
+    hasNip07() {
+      return this.signerEnv.hasNip07;
+    },
     currentView() {
       return this.views[this.activeView];
     },
@@ -1222,11 +1359,11 @@ export default {
     },
     // Header compacts once the page is scrolled (landing and in-app alike)
     headerPad() {
-      if (!this.isLoginScreen) return this.scrolled ? 'py-2' : 'py-4';
-      return this.scrolled ? 'pt-3 pb-3' : 'pt-8 pb-7';
+      if (!this.isLoginScreen) return this.scrolled ? 'py-2' : 'py-3 sm:py-4';
+      return this.scrolled ? 'pt-3 pb-3' : 'pt-6 pb-5 sm:pt-8 sm:pb-7';
     },
     logoSize() {
-      return this.scrolled ? 'w-9 h-9' : 'w-12 h-12';
+      return this.scrolled ? 'w-8 h-8 sm:w-9 sm:h-9' : 'w-10 h-10 sm:w-12 sm:h-12';
     },
     headerGlass() {
       if (!this.isLoginScreen) {
@@ -1241,15 +1378,11 @@ export default {
         : 'bg-transparent border-b border-transparent';
     },
     brandSize() {
-      if (this.isLoginScreen) return this.scrolled ? 'text-2xl' : 'text-3xl sm:text-5xl';
-      return this.scrolled ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl';
+      if (this.isLoginScreen) return this.scrolled ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-5xl';
+      return this.scrolled ? 'text-lg sm:text-2xl' : 'text-xl sm:text-3xl';
     },
     signerLabel() {
-      const method = nostrService.signingMethod;
-      if (method === 'nip07') return 'Browser Extension';
-      if (method === 'nip46') return 'Remote Signer';
-      if (method === 'nsec') return 'Private Key';
-      return '';
+      return getSignerDisplayLabel(nostrService.signingMethod, this.signerEnv);
     },
     // The actual sign-in landing page. Scout Mode is also unauthenticated
     // but renders its own nav (Start Over, etc.) in the header, so it must
@@ -1648,25 +1781,33 @@ export default {
       } catch (error) {
         console.error('❌ Failed to connect to Nostr:', error);
 
-        // Provide more specific error messages for different scenarios
-        let userMessage = error.message;
-        if (error.message.includes('timeout')) {
-          userMessage = 'Extension connection timed out. Please make sure your signer extension is unlocked and responding, then try again.';
-        } else if (error.message.includes('denied') || error.message.includes('rejected')) {
-          userMessage = 'Connection was denied. Please approve the connection request in your Nostr extension.';
-        } else if (error.message.includes('No Nostr extension found')) {
-          userMessage = 'No Nostr extension found. Please install Sidecar, Alby, nos2x, or another NIP-07 compatible extension, then refresh the page.';
+        const signerNoun = this.signerEnv.signerNoun;
+        const msg = String(error?.message || '');
+        const lower = msg.toLowerCase();
+        let userMessage = msg;
+        if (lower.includes('timeout')) {
+          userMessage = `Sign-in timed out. Please make sure ${signerNoun} is unlocked and responding, then tap to try again.`;
+        } else if (lower.includes('denied') || lower.includes('rejected')) {
+          userMessage = `Connection was denied. Tap again and approve the permission prompt in ${signerNoun}.`;
+        } else if (lower.includes('no nostr extension found') || lower.includes('no nostr signer found')) {
+          userMessage = this.signerEnv.isMobile
+            ? 'No built-in Nostr signer found in this browser. Open this page in Amethyst (Android) or Nostore (iOS), or connect via Remote Signer.'
+            : 'No Nostr extension found. Install Sidecar, Alby, nos2x, or another NIP-07 extension, then refresh the page.';
         }
 
-        this.loginError = `${userMessage} If issues persist, try disconnecting and reconnecting this site in your extension settings.`;
+        const retryHint = this.signerEnv.isInClientBrowser
+          ? ` If issues persist, check site permissions in ${this.signerEnv.clientName || 'your app'}.`
+          : ' If issues persist, try disconnecting and reconnecting this site in your extension settings.';
+
+        this.loginError = `${userMessage}${retryHint}`;
       } finally {
         this.isConnecting = false;
         this.connectingMethod = null;
       }
     },
 
-    // Landing widget: one-click extension connect; without an extension,
-    // surface install options instead of failing silently
+    // Landing widget: one-click NIP-07 connect; without a signer,
+    // surface environment-appropriate guidance instead of failing silently
     handleExtensionConnect() {
       this.refreshExtensionDetection();
       if (!this.hasNip07) {
@@ -1684,7 +1825,11 @@ export default {
     },
 
     refreshExtensionDetection() {
-      this.hasNip07 = typeof window.nostr !== 'undefined';
+      const prevAmethyst = this.signerEnv?.isAmethyst;
+      this.signerEnv = detectSignerEnvironment();
+      if (this.signerEnv.isAmethyst !== prevAmethyst) {
+        this.$nextTick(() => this.observeHeaderEl());
+      }
     },
 
     async connectWithNsec() {
@@ -2203,9 +2348,13 @@ export default {
       this.observeHeaderEl();
     }
 
-    // Detect NIP-07 extension; re-check when the tab regains focus
-    // (covers "installed the extension, came back" without a reload)
+    // Detect NIP-07 signer (extension or in-client bridge); re-check shortly
+    // after mount for late-injected bridges and whenever the tab regains focus.
     this.refreshExtensionDetection();
+    this.signerDetectTimers = [
+      setTimeout(() => this.refreshExtensionDetection(), 150),
+      setTimeout(() => this.refreshExtensionDetection(), 600),
+    ];
     this.onWindowFocus = () => this.refreshExtensionDetection();
     window.addEventListener('focus', this.onWindowFocus);
     window.addEventListener('beforeunload', this.onBeforeUnload);
@@ -2251,6 +2400,7 @@ export default {
     window.removeEventListener('focus', this.onWindowFocus);
     window.removeEventListener('beforeunload', this.onBeforeUnload);
     if (this.headerResizeObserver) this.headerResizeObserver.disconnect();
+    for (const t of this.signerDetectTimers) clearTimeout(t);
     clearTimeout(this.eggToast.timer);
     clearTimeout(this.logoClickTimer);
   }
