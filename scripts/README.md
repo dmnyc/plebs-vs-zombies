@@ -207,6 +207,32 @@ node scripts/fetch-leaderboard-profiles.js
 
 ---
 
+## Relay Diagnostics
+
+### relay-health.js
+**Purpose**: Quick connectivity and response-latency probe across every relay list shipped in the app.
+
+```bash
+node scripts/relay-health.js
+```
+
+### relay-sweep.js
+**Purpose**: Wide-relay liveness coverage sweep and false-zombie verifier. Queries both kind-less and explicit kind-list filters across ~26 public/archival relays and scores shipped defaults against candidate additions.
+
+**Usage**:
+```bash
+# Verify a Scout JSON export or pubkey list against the wide relay set
+node scripts/relay-sweep.js --pubkeys zombies.json --days 120 --out sweep.json
+
+# Sample an account's kind:3 follow list to evaluate relay coverage
+node scripts/relay-sweep.js --npub npub1... --sample 250 --days 120
+
+# Spot-check individual pubkeys across all relays
+node scripts/relay-sweep.js --pubkey npub1... --pubkey <hex>
+```
+
+---
+
 ## Related Documentation
 
 - `/COMPETITION-OCTOBER-2025.md` - Complete competition tracking document
