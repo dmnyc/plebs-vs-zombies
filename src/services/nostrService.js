@@ -79,6 +79,8 @@ const DEEP_SCAN_RELAYS = [
   "wss://atlas.nostr.land",
   "wss://relay.ditto.pub",
   "wss://relay.nostr.net",
+  "wss://relay.snort.social",
+  "wss://nostr.bitcoiner.social",
 ];
 
 function isRelayConnected(relay) {
@@ -924,7 +926,7 @@ class NostrService {
         );
 
         const events = await Promise.race([
-          this.ndk.fetchEvents(profileFilter),
+          this.ndk.fetchEvents(profileFilter, {}, this.relaySetFor()),
           timeoutPromise,
         ]);
 
@@ -1366,30 +1368,191 @@ class NostrService {
 
     const base = { authors: [pubkey], limit: Math.max(limit, 10) };
 
-    const anyKind = await run(base);
-    if (provesAlive(anyKind)) return anyKind;
-
-    // Unless that proves liveness, also ask with explicit kinds and merge:
-    // some relays mishandle or reject kind-less filters, and older events
-    // from the others must not hide what only those relays hold.
-    const kinded = await run({ ...base, kinds: LIVENESS_KINDS });
+    // Ask for every kind and, concurrently, with the explicit kind list, then
+    // merge: relays like purplepag.es reject kind-less filters, so older events
+    // elsewhere must not hide what only they hold (and Zombie Check's 60-day
+    // alive band is stricter than the 120-day hunt cutoff). Running both at
+    // once costs no extra latency over running one.
+    const [anyKind, kinded] = await Promise.all([
+      run(base),
+      run({ ...base, kinds: LIVENESS_KINDS }),
+    ]);
     return mergeNewest(anyKind, kinded, limit);
+  }
+
+  /**
+   * Query a set of relays independently via SimplePool for a single user's
+   * liveness events. Each relay gets its own timeout and runs both a kind-less
+   * filter (catches every signed kind) and an explicit LIVENESS_KINDS filter
+   * (catches relays like purplepag.es that reject kind-less filters) in
+   * parallel.
+   *
+   * Unlike NDK's subscribe(), which fires EOSE 0-500ms after the fastest half
+   * of already-connected relays respond and drops slower or still-connecting
+   * relays, every relay here gets a full independent window unless activity
+   * inside `aliveDays` has already settled the verdict.
+   */
+  async scanRelaysForLiveness(relayUrls, pubkey, limit = 10, options = {}) {
+    const {
+      timeoutMs = 5000,
+      aliveDays = ZOMBIE_CHECK_ALIVE_DAYS,
+      onRelayProgress = null,
+      pool = null,
+    } = options;
+
+    const urls = [];
+    const seenKeys = new Set();
+    for (const raw of relayUrls || []) {
+      const key = relayKey(raw);
+      if (key && /^wss?:\/\//.test(key) && !seenKeys.has(key)) {
+        seenKeys.add(key);
+        urls.push(raw.trim());
+      }
+    }
+    if (urls.length === 0) {
+      return { events: [], reachable: false, answeredRelays: 0 };
+    }
+
+    const ownedPool = !pool;
+    const activePool = pool || new SimplePool();
+    const byId = new Map();
+    let answered = 0;
+    let reachableCount = 0;
+    let settledEarly = false;
+    let resolveEarly;
+    const early = new Promise((resolve) => {
+      resolveEarly = resolve;
+    });
+
+    const queryLimit = Math.max(limit, 10);
+    const anyKindFilter = { authors: [pubkey], limit: queryLimit };
+    const kindedFilter = {
+      authors: [pubkey],
+      kinds: LIVENESS_KINDS,
+      limit: queryLimit,
+    };
+
+    const currentEvents = () =>
+      Array.from(byId.values())
+        .sort((a, b) => b.created_at - a.created_at)
+        .slice(0, limit);
+
+    const isSettledAlive = () => {
+      if (aliveDays == null || byId.size === 0) return false;
+      let newest = 0;
+      for (const e of byId.values()) {
+        if (e.created_at > newest) newest = e.created_at;
+      }
+      const days = Math.floor((Date.now() / 1000 - newest) / 86400);
+      return days < aliveDays;
+    };
+
+    const queryOne = (url, filter) =>
+      new Promise((resolve) => {
+        const events = [];
+        let gotEose = false;
+        let settled = false;
+        let closer = null;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve({ ok: gotEose || events.length > 0, events });
+        };
+        const timer = setTimeout(() => {
+          try {
+            closer?.close("timeout");
+          } catch (_) {}
+          done();
+        }, timeoutMs + 500);
+
+        try {
+          closer = activePool.subscribe([url], filter, {
+            maxWait: timeoutMs,
+            onevent(event) {
+              events.push(event);
+            },
+            oneose() {
+              gotEose = true;
+              try {
+                closer?.close("eose");
+              } catch (_) {}
+              done();
+            },
+            onclose() {
+              done();
+            },
+          });
+        } catch (_) {
+          done();
+        }
+      });
+
+    try {
+      const all = Promise.all(
+        urls.map(async (url) => {
+          const [r1, r2] = await Promise.all([
+            queryOne(url, anyKindFilter),
+            queryOne(url, kindedFilter),
+          ]);
+          if (r1.ok || r2.ok) reachableCount++;
+          for (const e of [...r1.events, ...r2.events]) {
+            if (e?.id && !byId.has(e.id)) {
+              byId.set(e.id, {
+                id: e.id,
+                created_at: e.created_at,
+                content: e.content,
+                kind: e.kind,
+              });
+            }
+          }
+          answered++;
+          if (onRelayProgress) {
+            onRelayProgress({
+              answered,
+              total: urls.length,
+              latest: url.replace(/\/+$/, ""),
+              events: currentEvents(),
+            });
+          }
+          if (!settledEarly && isSettledAlive()) {
+            settledEarly = true;
+            resolveEarly();
+          }
+        }),
+      );
+
+      await Promise.race([all, early]);
+    } finally {
+      if (ownedPool) {
+        try {
+          activePool.close(urls);
+        } catch (_) {}
+      }
+    }
+
+    return {
+      events: currentEvents(),
+      reachable: reachableCount > 0 || byId.size > 0,
+      answeredRelays: reachableCount,
+    };
   }
 
   /**
    * Deep single-user activity lookup, used by the Zombie Check.
    *
-   * Unlike a bulk scan we can afford to be thorough for one pubkey: we resolve
-   * the subject's own NIP-65 relay list and query it alongside the defaults, so
-   * someone who only publishes to their own or a niche relay isn't reported as
-   * a zombie just because our six default relays never saw them.
+   * Unlike a bulk scan we can afford to be thorough for one pubkey: we query
+   * each relay independently (avoiding NDK's early-EOSE cutoff on slower
+   * relays), resolve the subject's own NIP-65 relay list (plus any nprofile
+   * relay hints), and escalate to high-retention relays whenever the verdict
+   * isn't already settled inside the 60-day alive band.
    *
    * @returns {Promise<{events: Array, relaysQueried: string[], reachable: boolean}>}
    *   `reachable: false` means no relay answered — the caller must surface an
    *   error rather than treat the silence as proof of death.
    */
-  async getProfileActivityDeep(pubkey, limit = 10, onProgress = null) {
-    await this.initialize();
+  async getProfileActivityDeep(pubkey, limit = 10, onProgress = null, options = {}) {
+    const { relayHints = [] } = options || {};
 
     const report = (stage) => {
       if (typeof onProgress === "function") onProgress(stage);
@@ -1397,6 +1560,18 @@ class NostrService {
 
     const results = [];
     let reachable = false;
+    const queriedRelays = [];
+    const queriedKeys = new Set();
+    const recordQueried = (urls) => {
+      for (const u of urls || []) {
+        const k = relayKey(u);
+        if (k && !queriedKeys.has(k)) {
+          queriedKeys.add(k);
+          queriedRelays.push(u.trim());
+        }
+      }
+    };
+
     const newestDays = () => {
       if (results.length === 0) return null;
       const newest = Math.max(...results.map((e) => e.created_at));
@@ -1432,112 +1607,131 @@ class NostrService {
         );
       };
 
-    // Pass 1: default relays. The subject's relay list rides along in parallel
-    // so we never wait on it serially.
-    report(`Searching ${this.relays.length} default relays…`);
-    const [defaultEvents, relayList] = await Promise.all([
-      this.fetchLivenessEvents(pubkey, limit, {
-        onRelayProgress: relayProgress("default relays"),
-      }).catch((error) => {
-        console.warn("⚠️ Default-relay activity lookup failed:", error.message);
-        return [];
-      }),
-      this.fetchRelayList(pubkey).catch((error) => {
-        console.warn("⚠️ Could not resolve NIP-65 relays:", error.message);
-        return null;
-      }),
-    ]);
+    const pool = new SimplePool();
 
-    results.push(...defaultEvents);
-    reachable = this.getConnectedRelayCount() > 0;
-
-    let extraRelays = [];
-    if (relayList) {
-      const advertised = [
-        ...new Set([
-          ...this.getWriteRelays(relayList),
-          ...this.getReadRelays(relayList),
-        ]),
-      ];
-      extraRelays = advertised.filter((url) => !this.relays.includes(url));
-    }
-
-    // Escalate to their own relays only when the verdict could still change.
-    // Activity already inside the "alive" band can't be improved on, so don't
-    // spend another several seconds connecting to more relays.
-    const days = newestDays();
-    const verdictSettled = days !== null && days < ZOMBIE_CHECK_ALIVE_DAYS;
-
-    // Scan a throwaway read-only NDK pool over specific relays. No signer:
-    // this is a read-only lookup that must work for logged-out visitors on
-    // the homepage without ever prompting to sign. Outbox model off: we
-    // asked for these relays specifically, and it would otherwise re-target
-    // the query and open a second pool. Disconnects every socket when done —
-    // NDKPool has no close() in 2.x, and leaking them left every socket of
-    // the throwaway pool open, reconnecting for the life of the tab.
-    const scanSpecificRelays = async (relayUrls, label, timeoutMs = 6000) => {
-      report(`Checking ${relayUrls.length} ${label}…`);
-      let ndk = null;
-      try {
-        ndk = new NDK({
-          explicitRelayUrls: relayUrls,
-          enableOutboxModel: false,
-        });
-        await ndk.connect(3000);
-        return await this.fetchLivenessEvents(pubkey, limit, {
-          ndk,
-          timeoutMs,
-          onRelayProgress: relayProgress(label),
-        });
-      } catch (error) {
-        console.warn(`⚠️ ${label} activity lookup failed:`, error.message);
-        return [];
-      } finally {
-        try {
-          for (const relay of ndk?.pool?.relays?.values() || []) {
-            relay.disconnect();
-          }
-        } catch (_) {}
-      }
+    const fetchNip65FromPool = async (urls) => {
+      const events = [];
+      await Promise.all(
+        urls.map(async (url) => {
+          try {
+            const evs = await Promise.race([
+              pool.querySync([url], { kinds: [10002], authors: [pubkey], limit: 5 }, { maxWait: 5000 }),
+              new Promise((resolve) => setTimeout(() => resolve([]), 5500)),
+            ]);
+            if (Array.isArray(evs)) events.push(...evs);
+          } catch (_) {}
+        }),
+      );
+      if (!events.length) return null;
+      events.sort((a, b) => b.created_at - a.created_at);
+      return this.parseRelayList(events[0]);
     };
 
-    if (verdictSettled) {
-      report(`Active ${days} days ago — no further relays needed.`);
-    } else {
-      if (extraRelays.length > 0) {
-        console.log(
-          `📡 Also scanning ${extraRelays.length} relay(s) advertised by ${pubkey.substring(0, 8)}...`,
-        );
-        const events = await scanSpecificRelays(
-          extraRelays,
-          `${pubkey.substring(0, 8)}…'s own relays`,
-        );
-        if (events.length > 0) {
-          results.push(...events);
-          reachable = true;
-        }
+    try {
+      // Pass 1: default relays. The subject's NIP-65 relay list rides along in
+      // parallel over the same SimplePool so slower relays are never cut off.
+      recordQueried(this.relays);
+      report(`Searching ${this.relays.length} default relays…`);
+      const [defaultScan, relayList] = await Promise.all([
+        this.scanRelaysForLiveness(this.relays, pubkey, limit, {
+          pool,
+          timeoutMs: 5000,
+          aliveDays: ZOMBIE_CHECK_ALIVE_DAYS,
+          onRelayProgress: relayProgress("default relays"),
+        }).catch((error) => {
+          console.warn("⚠️ Default-relay activity lookup failed:", error.message);
+          return { events: [], reachable: false, answeredRelays: 0 };
+        }),
+        fetchNip65FromPool(this.relays).catch((error) => {
+          console.warn("⚠️ Could not resolve NIP-65 relays:", error.message);
+          return null;
+        }),
+      ]);
+
+      results.push(...defaultScan.events);
+      reachable = defaultScan.reachable;
+
+      // Prioritize nprofile relay hints and NIP-65 write/both relays ahead of
+      // read-only relays, deduped with URL normalization against defaults.
+      const candidateExtra = [];
+      for (const hint of relayHints || []) candidateExtra.push(hint);
+      if (relayList) {
+        for (const u of this.getWriteRelays(relayList)) candidateExtra.push(u);
+        for (const u of this.getReadRelays(relayList)) candidateExtra.push(u);
+      }
+      const extraRelays = [];
+      const extraKeys = new Set();
+      for (const raw of candidateExtra) {
+        const k = relayKey(raw);
+        if (!k || !/^wss?:\/\//.test(k)) continue;
+        if (queriedKeys.has(k) || extraKeys.has(k)) continue;
+        extraKeys.add(k);
+        extraRelays.push(raw.trim());
+        if (extraRelays.length >= 10) break;
       }
 
-      // High-retention relays, only when the verdict could still change:
-      // they keep events long after the defaults pruned them, so a
-      // years-dead-looking account may have recent activity there.
-      const daysNow = newestDays();
-      if (daysNow === null || daysNow >= ZOMBIE_CHECK_ALIVE_DAYS) {
-        const deepRelays = DEEP_SCAN_RELAYS.filter(
-          (url) => !this.relays.includes(url) && !extraRelays.includes(url),
-        );
-        if (deepRelays.length > 0) {
-          console.log(`📡 Scanning ${deepRelays.length} high-retention relay(s)...`);
-          const events = await scanSpecificRelays(deepRelays, "high-retention relays");
-          if (events.length > 0) {
-            results.push(...events);
-            reachable = true;
+      // Escalate to their own relays only when the verdict could still change.
+      // Activity already inside the "alive" band can't be improved on, so don't
+      // spend another several seconds connecting to more relays.
+      const days = newestDays();
+      const verdictSettled = days !== null && days < ZOMBIE_CHECK_ALIVE_DAYS;
+
+      if (verdictSettled) {
+        report(`Active ${days} days ago — no further relays needed.`);
+      } else {
+        if (extraRelays.length > 0) {
+          recordQueried(extraRelays);
+          console.log(
+            `📡 Also scanning ${extraRelays.length} relay(s) advertised by ${pubkey.substring(0, 8)}...`,
+          );
+          const ownLabel = `${pubkey.substring(0, 8)}…'s own relays`;
+          report(`Checking ${extraRelays.length} ${ownLabel}…`);
+          const ownScan = await this.scanRelaysForLiveness(extraRelays, pubkey, limit, {
+            pool,
+            timeoutMs: 5000,
+            aliveDays: ZOMBIE_CHECK_ALIVE_DAYS,
+            onRelayProgress: relayProgress(ownLabel),
+          }).catch((error) => {
+            console.warn(`⚠️ ${ownLabel} activity lookup failed:`, error.message);
+            return { events: [], reachable: false, answeredRelays: 0 };
+          });
+          if (ownScan.events.length > 0) results.push(...ownScan.events);
+          if (ownScan.reachable) reachable = true;
+        }
+
+        // High-retention relays, only when the verdict could still change:
+        // they keep events long after the defaults pruned them, so a
+        // years-dead-looking account may have recent activity there.
+        const daysNow = newestDays();
+        if (daysNow === null || daysNow >= ZOMBIE_CHECK_ALIVE_DAYS) {
+          const deepRelays = DEEP_SCAN_RELAYS.filter(
+            (url) => !queriedKeys.has(relayKey(url)),
+          );
+          if (deepRelays.length > 0) {
+            recordQueried(deepRelays);
+            console.log(`📡 Scanning ${deepRelays.length} high-retention relay(s)...`);
+            report(`Checking ${deepRelays.length} high-retention relays…`);
+            const deepScan = await this.scanRelaysForLiveness(deepRelays, pubkey, limit, {
+              pool,
+              timeoutMs: 5000,
+              aliveDays: ZOMBIE_CHECK_ALIVE_DAYS,
+              onRelayProgress: relayProgress("high-retention relays"),
+            }).catch((error) => {
+              console.warn("⚠️ High-retention relay lookup failed:", error.message);
+              return { events: [], reachable: false, answeredRelays: 0 };
+            });
+            if (deepScan.events.length > 0) results.push(...deepScan.events);
+            if (deepScan.reachable) reachable = true;
           }
         }
       }
+    } finally {
+      try {
+        pool.close(queriedRelays);
+      } catch (_) {}
     }
 
-    // Merge both passes, de-duplicated, newest first.
+    // Merge all passes, de-duplicated, newest first.
     const byId = new Map();
     for (const event of results) {
       if (!byId.has(event.id)) byId.set(event.id, event);
@@ -1548,7 +1742,7 @@ class NostrService {
 
     return {
       events: merged,
-      relaysQueried: [...this.relays, ...extraRelays],
+      relaysQueried: queriedRelays,
       reachable: reachable || merged.length > 0,
     };
   }
@@ -2074,9 +2268,46 @@ class NostrService {
           retryResults.set(pubkey, currentEvents);
         }
 
-        if (events.size > 0) {
+        // If default pool relays still didn't prove liveness, check healthy
+        // extra deep-scan relays independently via SimplePool (avoids NDK's
+        // early-EOSE cutoff on newly-connecting relays and leaves the pool clean).
+        if (
+          !provesAlive(retryResults.get(pubkey) || []) &&
+          this.ndk?.pool?.relays?.size > 0
+        ) {
+          const poolKeys = new Set([
+            ...this.relays.map(relayKey),
+            ...Array.from(this.ndk.pool.relays.keys()).map(relayKey),
+          ]);
+          const deepRelays = DEEP_SCAN_RELAYS.filter(
+            (url) => !poolKeys.has(relayKey(url)),
+          );
+          if (deepRelays.length > 0) {
+            const deepScan = await this.scanRelaysForLiveness(
+              deepRelays,
+              pubkey,
+              10,
+              { timeoutMs: 6000 },
+            );
+            if (deepScan.events.length > 0) {
+              const merged = mergeNewest(
+                retryResults.get(pubkey) || [],
+                deepScan.events.map((e) => ({
+                  id: e.id,
+                  created_at: e.created_at,
+                  content: e.content,
+                  kind: e.kind,
+                })),
+                50,
+              );
+              retryResults.set(pubkey, merged);
+            }
+          }
+        }
+
+        if ((retryResults.get(pubkey) || []).length > 0) {
           console.log(
-            `🎉 RETRY SUCCESS: Found ${events.size} events for ${pubkey.substring(0, 8)}... using individual search`,
+            `🎉 RETRY SUCCESS: Found ${retryResults.get(pubkey).length} events for ${pubkey.substring(0, 8)}... using individual search`,
           );
         }
       } catch (error) {
@@ -3046,11 +3277,15 @@ class NostrService {
 
       // Use fetchEvents approach directly (same as follow lists) - faster and more reliable
       try {
-        const events = await this.ndk.fetchEvents({
-          kinds: [10002],
-          authors: [pubkey],
-          limit: 1,
-        });
+        const events = await this.ndk.fetchEvents(
+          {
+            kinds: [10002],
+            authors: [pubkey],
+            limit: 1,
+          },
+          {},
+          this.relaySetFor(),
+        );
 
         if (events && events.size > 0) {
           const eventArray = Array.from(events).sort(
@@ -3489,18 +3724,22 @@ class NostrService {
           batch.map(async (pubkey) => {
             const relayList = this.followsRelayLists.get(pubkey);
             const writeRelays = this.getWriteRelays(relayList);
+            const targetRelays =
+              writeRelays.length > 0
+                ? writeRelays
+                : this.getReadRelays(relayList);
 
-            if (writeRelays.length > 0) {
+            if (targetRelays.length > 0) {
               try {
                 const events = await this.fetchUserActivitySingle(
                   pubkey,
-                  writeRelays,
+                  targetRelays,
                   5,
                 );
                 if (events.length > 0) {
                   retryResults.set(pubkey, events);
                   console.log(
-                    `🎯 SMART SUCCESS: ${pubkey.substring(0, 8)}... found on their ${writeRelays.length} preferred relays`,
+                    `🎯 SMART SUCCESS: ${pubkey.substring(0, 8)}... found on their ${targetRelays.length} preferred relays`,
                   );
                 }
               } catch (error) {

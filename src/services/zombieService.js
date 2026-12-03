@@ -143,7 +143,7 @@ class ZombieService {
 
           if (timeline && hasRecentActivity) {
             const activityAfterDeletion =
-              lastActivityTime > timeline.markedDeletedAt;
+              lastActivityTime > timeline.markedDeletedAt + 3600;
             const daysSinceDeletion = Math.floor(
               (now - timeline.markedDeletedAt) / (24 * 60 * 60),
             );
@@ -151,10 +151,10 @@ class ZombieService {
               (now - lastActivityTime) / (24 * 60 * 60),
             );
 
-            if (activityAfterDeletion && daysSinceLastActivity < 7) {
-              // They've been active within the last week AFTER marking as deleted
+            if (activityAfterDeletion && daysSinceLastActivity < 120) {
+              // They've been active within the active window AFTER marking as deleted
               console.log(
-                `⚠️  User ${pubkey.substring(0, 8)}... marked deleted ${daysSinceDeletion}d ago but posted ${daysSinceLastActivity}d ago - SUSPICIOUS`,
+                `⚠️  User ${pubkey.substring(0, 8)}... marked deleted ${daysSinceDeletion}d ago but posted ${daysSinceLastActivity}d ago - NOT genuinely deleted`,
               );
               isGenuinelyDeleted = false;
               validationReason = "deleted_but_active";
@@ -950,11 +950,11 @@ class ZombieService {
         progressCallback,
       );
 
-      // SMART RETRY: Use relay-aware targeting for high-accuracy verification
-      const usersWithNoActivity = followList.filter((pubkey) => {
-        const events = activityData.get(pubkey) || [];
-        return events.length === 0;
-      });
+      // SMART RETRY: Use relay-aware targeting for everyone Pass 1 did not
+      // PROVE alive (0 events OR only stale events >= 120d old), so active
+      // users who left a single stale event on default relays still get
+      // checked on their NIP-65 write relays and deep fallback relays.
+      const usersWithNoActivity = unresolvedUsers(followList, activityData);
 
       if (usersWithNoActivity.length > 0) {
         console.log(
@@ -973,11 +973,10 @@ class ZombieService {
           progressCallback,
         );
 
-        // Merge retry results back into main activity data
+        // Merge retry results back into main activity data without replacing newer evidence
         let recoveredUsers = 0;
         for (const [pubkey, events] of retryResults.entries()) {
-          if (events.length > 0) {
-            activityData.set(pubkey, events);
+          if (mergeIfNewer(activityData, pubkey, events)) {
             console.log(
               `✅ RELAY RETRY SUCCESS: Found ${events.length} events for ${pubkey.substring(0, 8)}... using their preferred relays`,
             );

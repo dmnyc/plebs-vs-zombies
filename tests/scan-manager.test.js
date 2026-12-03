@@ -24,6 +24,7 @@ vi.mock("../src/services/scoutService", () => ({
       return new Promise((r) => { scout.resolve = r; });
     }),
     forceShutdown: vi.fn(async () => { scout.cancelled = true; }),
+    reset: vi.fn(),
   },
 }));
 
@@ -121,5 +122,21 @@ describe("scanManager", () => {
     scout.resolve({ success: false, message: "no follow list" });
     await flush();
     expect(scanState).toMatchObject({ status: "failed", error: "no follow list" });
+  });
+
+  it("ignores legacy useEnhancedScanning flag and always runs standard scanForZombies", async () => {
+    const zombieService = (await import("../src/services/zombieService")).default;
+    zombieService.scanForZombies.mockClear();
+    zombieService.scanForZombiesEnhanced.mockClear();
+    globalThis.localStorage = {
+      getItem: (key) => (key === "useEnhancedScanning" ? "true" : null),
+    };
+
+    scanManager.startHunt();
+    hunt.resolve({ success: true, zombieCount: 0 });
+    await flush();
+
+    expect(zombieService.scanForZombies).toHaveBeenCalledTimes(1);
+    expect(zombieService.scanForZombiesEnhanced).not.toHaveBeenCalled();
   });
 });

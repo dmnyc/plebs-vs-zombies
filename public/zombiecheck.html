@@ -391,11 +391,13 @@ Classification bands mirror the in-app ZombieCheck.vue component:
 
     const RELAYS = [
       'wss://relay.primal.net',
-      'wss://relay.snort.social',
       'wss://purplepag.es',
-      'wss://relay.noswhere.com',
-      // Removed dead relays (relay-health findings, cross-checked):
-      // relay.damus.io, nos.lol, nostr.mom
+      'wss://relay.nos.social',
+      'wss://relay.ditto.pub',
+      'wss://relay.nostr.net',
+      'wss://soloco.nl',
+      // Removed dead/empty relays (relay-health findings, cross-checked):
+      // relay.damus.io, nos.lol, nostr.mom, relay.noswhere.com
     ];
     // Liveness detection: any event a user signs proves their key is still in
     // use, so the activity query below omits `kinds` entirely. A lurker who
@@ -403,10 +405,11 @@ Classification bands mirror the in-app ZombieCheck.vue component:
     // narrowing to a few "social" kinds was the main source of false positives
     // (article-only writers, NIP-22 commenters and quiet reactors looked dead).
     //
-    // LIVENESS_KINDS is only a fallback for relays that mishandle kind-less
-    // filters. Kind 9735 (zap receipt) is absent on purpose — receipts are
-    // signed by the recipient's zapper service, not by the user, so they never
-    // match an `authors` filter. Kind 9734 is the one the user actually signs.
+    // LIVENESS_KINDS runs concurrently alongside the kind-less filter for
+    // relays that mishandle kind-less filters (e.g. purplepag.es). Kind 9735
+    // (zap receipt) is absent on purpose — receipts are signed by the
+    // recipient's zapper service, not by the user, so they never match an
+    // `authors` filter. Kind 9734 is the one the user actually signs.
     // Mirrors LIVENESS_KINDS in src/services/nostrService.js.
     const LIVENESS_KINDS = [
       0, 1, 3, 4, 5, 6, 7, 8, 16, 20, 40, 41, 42, 1063, 1068, 1111, 1311, 1617,
@@ -414,9 +417,12 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       30000, 30001, 30002, 30003, 30008, 30009, 30017, 30018, 30023, 30024,
       30078, 30311, 30315, 30402, 30617, 30618, 31922, 31923, 31924, 31925,
       31989, 31990, 34235, 34550,
+      2, 9, 10, 11, 12, 21, 22, 43, 44, 1018, 1222, 1244, 9021,
+      9041, 10005, 10006, 10007, 10009, 10012, 10050, 10063, 30004, 30005, 30015,
+      30030, 30063, 30818, 31890,
     ];
 
-    const RELAY_TIMEOUT = 4000;   // per relay — one slow relay must not stall the check
+    const RELAY_TIMEOUT = 6000;   // per relay — one slow relay must not stall the check
     // Profile lookups ride along with the activity scan, which usually runs
     // longer — the wider window catches profiles that only slow relays still
     // hold. Relays prune inactive accounts' events, and inactive accounts are
@@ -432,8 +438,19 @@ Classification bands mirror the in-app ZombieCheck.vue component:
     // pruned them — an account that looks years-dead on the defaults sometimes
     // has recent activity only here, which would otherwise read as a false
     // zombie. Read-open at the time of writing; curated list, extend as needed.
-    const DEEP_RELAYS = ['wss://soloco.nl', 'wss://atlas.nostr.land', 'wss://relay.ditto.pub', 'wss://relay.nostr.net'];
+    const DEEP_RELAYS = [
+      'wss://soloco.nl',
+      'wss://atlas.nostr.land',
+      'wss://relay.ditto.pub',
+      'wss://relay.nostr.net',
+      'wss://relay.snort.social',
+      'wss://nostr.bitcoiner.social',
+    ];
     const ALIVE_DAYS = 60;        // inside this band the verdict can't change, so stop early
+
+    function relayKey(url) {
+      return String(url || '').trim().toLowerCase().replace(/\/+$/, '');
+    }
 
     function newestDays(events) {
       if (!events.length) return null;
@@ -445,33 +462,91 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       return url.replace(/^wss?:\/\//, '').replace(/\/$/, '');
     }
 
-    // Query relays one at a time rather than as a single pool call, so the user
-    // sees which relay is being searched and a slow or dead one can't hold the
-    // whole check hostage.
-    async function scanRelays(pool, relays, filter, groupLabel, stopWhen = null) {
-      const found = [];
-      let answered = 0;
+    // Run a single filter against a single relay via subscribe() so we know
+    // whether the relay actually answered (EOSE or event) versus timing out
+    // or failing to connect (querySync resolves [] in both cases).
+    function subscribeSingleRelay(pool, url, filter, timeoutMs) {
+      return new Promise((resolve) => {
+        const collected = [];
+        let settled = false;
+        let answered = false;
+        let sub = null;
+        let timer = null;
+
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          try { sub?.close?.(); } catch (_) {}
+          resolve({ events: collected, answered });
+        };
+
+        timer = setTimeout(finish, timeoutMs);
+
+        try {
+          sub = pool.subscribe([url], filter, {
+            onevent(event) {
+              answered = true;
+              collected.push(event);
+            },
+            oneose() {
+              answered = true;
+              finish();
+            },
+            onclose() {
+              finish();
+            },
+          });
+        } catch (_) {
+          finish();
+        }
+      });
+    }
+
+    // Query each relay independently with BOTH kind-less and explicit
+    // LIVENESS_KINDS filters concurrently:
+    // - A slow or dead relay cannot stall the check or cut off healthy ones.
+    // - Relays that reject kind-less filters (e.g. purplepag.es) still return
+    //   their newest events even when an older event was found elsewhere.
+    // - Real EOSE-based reachability prevents offline failures from reading as
+    //   "Ancient Zombie".
+    async function scanRelays(pool, relays, pubkey, limit, groupLabel, stopWhen = null) {
+      const byId = new Map();
+      const foundList = () =>
+        [...byId.values()].sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
+      let completed = 0;
+      let reachableCount = 0;
       let resolveEarly;
       const early = new Promise((resolve) => { resolveEarly = resolve; });
 
+      const baseFilter = { authors: [pubkey], limit };
+      const kindedFilter = { authors: [pubkey], kinds: LIVENESS_KINDS, limit };
+
       const tick = (url) => {
-        answered++;
-        const newest = newestDays(found);
+        completed++;
+        const current = foundList();
+        const newest = newestDays(current);
         const seen = newest === null
           ? 'nothing yet'
           : `newest ${formatGone(newest)} ago`;
         els.progress.textContent =
-          `Searching ${groupLabel} — ${answered}/${relays.length} answered ` +
-          `(${relayName(url)}) · ${found.length} events, ${seen}`;
+          `Searching ${groupLabel} — ${completed}/${relays.length} checked ` +
+          `(${relayName(url)}) · ${current.length} events, ${seen}`;
         // Once the answer can't change, don't keep the user waiting on the
         // slowest relay in the set.
-        if (stopWhen && stopWhen(found)) resolveEarly();
+        if (stopWhen && stopWhen(current)) resolveEarly();
       };
 
       const all = Promise.all(relays.map(async (url) => {
         try {
-          const evs = await pool.querySync([url], filter, { maxWait: RELAY_TIMEOUT });
-          found.push(...evs);
+          const [anyRes, kindedRes] = await Promise.all([
+            subscribeSingleRelay(pool, url, baseFilter, RELAY_TIMEOUT),
+            subscribeSingleRelay(pool, url, kindedFilter, RELAY_TIMEOUT),
+          ]);
+          if (anyRes.answered || kindedRes.answered) reachableCount++;
+          for (const ev of [...anyRes.events, ...kindedRes.events]) {
+            if (ev?.id && !byId.has(ev.id)) byId.set(ev.id, ev);
+          }
         } catch (_) {
           // Unreachable relay — silence from one relay is not evidence of death.
         } finally {
@@ -482,7 +557,8 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       // Whichever comes first: every relay answered, or the verdict is settled.
       // Stragglers keep running harmlessly and are dropped when the pool closes.
       await Promise.race([all, early]);
-      return found;
+      const events = foundList();
+      return { events, reachable: reachableCount > 0 || events.length > 0 };
     }
 
     // The verdict is settled once we've seen activity inside the "Alive" band.
@@ -622,17 +698,45 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       return rem > 0 ? `${ys}, ${rem} month${rem === 1 ? '' : 's'}` : ys;
     }
 
-    function resolveHex(raw) {
+    function resolveIdentifier(raw) {
       const value = raw.trim();
       if (!value) throw new Error('Enter an npub, nprofile, or hex pubkey');
       if (value.startsWith('npub1') || value.startsWith('nprofile1')) {
         const decoded = nip19.decode(value);
-        if (decoded.type === 'nprofile') return decoded.data.pubkey;
-        if (decoded.type === 'npub') return decoded.data;
+        if (decoded.type === 'nprofile') {
+          return { pubkey: decoded.data.pubkey, relayHints: decoded.data.relays || [] };
+        }
+        if (decoded.type === 'npub') {
+          return { pubkey: decoded.data, relayHints: [] };
+        }
         throw new Error('Unsupported identifier');
       }
-      if (/^[0-9a-f]{64}$/i.test(value)) return value.toLowerCase();
+      if (/^[0-9a-f]{64}$/i.test(value)) {
+        return { pubkey: value.toLowerCase(), relayHints: [] };
+      }
       throw new Error('Enter a valid npub, nprofile, or hex pubkey');
+    }
+
+    function pickBestProfile(raw, profiles) {
+      if (!profiles || !profiles.length) return null;
+      const q = raw.trim().toLowerCase().replace(/^@/, '');
+      const nonBridged = profiles.filter(
+        (p) => !(p.nip05 || '').toLowerCase().includes('mostr.pub'),
+      );
+      const pool = nonBridged.length ? nonBridged : profiles;
+      const exact = pool.find((p) => {
+        const name = (p.name || '').trim().toLowerCase();
+        const displayName = (p.display_name || '').trim().toLowerCase();
+        const nip05 = (p.nip05 || '').trim().toLowerCase();
+        const nip05Local = nip05.split('@')[0];
+        return (
+          name === q ||
+          displayName === q ||
+          nip05 === q ||
+          (nip05Local && nip05Local === q)
+        );
+      });
+      return exact || pool[0];
     }
 
     // Final rung: the Vertex relay (wss://relay.vertexlab.io) — an indexer
@@ -936,7 +1040,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       if (!e.target.closest('#search-results') && e.target !== els.input) hideResults();
     });
 
-    async function check(presetHex = null) {
+    async function check(presetHex = null, presetRelayHints = []) {
       hideResults();
       els.error.textContent = '';
       els.result.classList.add('hidden');
@@ -950,19 +1054,51 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       const pool = new SimplePool();
       const extraQueried = []; // user's own relays, so we can close them too
       try {
-        const hex = presetHex || resolveHex(els.input.value);
+        let hex = presetHex;
+        let relayHints = Array.isArray(presetRelayHints) ? presetRelayHints : [];
+        if (!hex) {
+          const rawInput = els.input.value.trim();
+          if (looksLikeIdentifier(rawInput)) {
+            const resolved = resolveIdentifier(rawInput);
+            hex = resolved.pubkey;
+            relayHints = resolved.relayHints;
+          } else if (rawInput.length >= 2) {
+            els.progress.textContent = 'Resolving name…';
+            const searchEvents = await searchUsers(rawInput, 15);
+            const candidates = searchEvents.map(parseProfile).filter(Boolean);
+            const picked = pickBestProfile(rawInput, candidates);
+            if (!picked) {
+              throw new Error('Could not find a profile for that name. Try selecting from the list or pasting an npub.');
+            }
+            hex = picked.pubkey;
+          } else {
+            resolveIdentifier(rawInput); // throws the standard validation message
+          }
+        }
 
-        // Pass 1: default relays, no `kinds` and no `since` — any signed event
-        // counts, and a dormant account should report a real last-seen date
-        // rather than "nothing in the past year". Profile and relay list ride
-        // along in parallel so nothing waits on them.
-        const [events, profileEvents, relayListEvents] = await Promise.all([
-          scanRelays(pool, RELAYS, { authors: [hex], limit: 20 }, 'default relays', settledAlive),
+        const queriedKeys = new Set(RELAYS.map(relayKey));
+        const byId = new Map();
+        const addEvents = (evs) => {
+          for (const e of evs) {
+            if (e?.id && !byId.has(e.id)) byId.set(e.id, e);
+          }
+        };
+        const currentEvents = () =>
+          [...byId.values()].sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
+
+        // Pass 1: default relays, both kind-less and explicit LIVENESS_KINDS
+        // concurrently per relay. Profile and relay list ride along in parallel
+        // so nothing waits on them.
+        const [pass1, profileEvents, relayListEvents] = await Promise.all([
+          scanRelays(pool, RELAYS, hex, 20, 'default relays', settledAlive),
           // limit: 100 (not just the latest) so deletion-request history can
           // be reconstructed even if the account has since been resurrected.
           pool.querySync(RELAYS, { kinds: [0], authors: [hex], limit: 100 }, { maxWait: PROFILE_TIMEOUT }),
-          pool.querySync(RELAYS, { kinds: [10002], authors: [hex], limit: 1 }, { maxWait: PROFILE_TIMEOUT }),
+          pool.querySync(RELAYS, { kinds: [10002], authors: [hex], limit: 5 }, { maxWait: PROFILE_TIMEOUT }),
         ]);
+
+        let anyReachable = pass1.reachable || profileEvents.length > 0 || relayListEvents.length > 0;
+        addEvents(pass1.events);
 
         // No relay returned a profile — relays prune inactive accounts, and
         // Primal's cache often still holds what they dropped. Anything valid
@@ -987,38 +1123,49 @@ Classification bands mirror the in-app ZombieCheck.vue component:
         }
 
         // Escalate only when the verdict could still change. If we already
-        // found activity inside the "Alive" band, no additional relay or kind
-        // list can make them more alive — so stop here instead of spending
-        // another 10 seconds on it.
-        if (newestDays(events) === null || newestDays(events) >= ALIVE_DAYS) {
-          // A few relays mishandle kind-less filters, and an empty result is
-          // exactly what produces a false zombie — so retry with explicit kinds.
-          if (!events.length) {
-            const byKind = await scanRelays(
-              pool, RELAYS, { kinds: LIVENESS_KINDS, authors: [hex], limit: 20 },
-              'default relays (explicit kinds)',
-            );
-            events.push(...byKind);
+        // found activity inside the "Alive" band, no additional relay can
+        // make them more alive — so stop here instead of spending another
+        // 10 seconds on it.
+        if (!settledAlive(currentEvents())) {
+          // Prioritize nprofile relay hints and NIP-65 write/both relays ahead
+          // of read-only relays, sorted from the newest kind-10002 event and
+          // deduplicated with normalized relay keys.
+          const candidateExtra = [];
+          for (const hint of relayHints) candidateExtra.push(hint);
+
+          if (relayListEvents.length) {
+            const latestRelayList = relayListEvents
+              .slice()
+              .sort((a, b) => (b.created_at || 0) - (a.created_at || 0))[0];
+            const writeOrBoth = [];
+            const readOnly = [];
+            for (const t of latestRelayList.tags || []) {
+              if (t[0] !== 'r' || !t[1]) continue;
+              const marker = (t[2] || '').toLowerCase();
+              if (marker === 'read') readOnly.push(t[1]);
+              else writeOrBoth.push(t[1]);
+            }
+            candidateExtra.push(...writeOrBoth, ...readOnly);
           }
 
-          // Also check the relays this user advertises (NIP-65): someone who
-          // only publishes to their own or a niche relay isn't a zombie just
-          // because our defaults never saw them.
-          const extraRelays = relayListEvents.length
-            ? [...new Set(
-                relayListEvents[0].tags
-                  .filter((t) => t[0] === 'r' && t[1])
-                  .map((t) => t[1]),
-              )].filter((url) => !RELAYS.includes(url)).slice(0, 8)
-            : [];
+          const extraRelays = [];
+          for (const rawUrl of candidateExtra) {
+            const cleaned = String(rawUrl || '').trim();
+            if (!cleaned.startsWith('wss://') && !cleaned.startsWith('ws://')) continue;
+            const k = relayKey(cleaned);
+            if (!k || queriedKeys.has(k)) continue;
+            queriedKeys.add(k);
+            extraRelays.push(cleaned);
+            if (extraRelays.length >= 10) break;
+          }
 
           if (extraRelays.length) {
             extraQueried.push(...extraRelays);
             const own = await scanRelays(
-              pool, extraRelays, { authors: [hex], limit: 20 },
-              'their own relays',
+              pool, extraRelays, hex, 20, 'their own relays', settledAlive,
             );
-            events.push(...own);
+            anyReachable = anyReachable || own.reachable;
+            addEvents(own.events);
             // Their home relays may also be the only ones still holding
             // their profile.
             if (!profileEvents.length) {
@@ -1034,17 +1181,20 @@ Classification bands mirror the in-app ZombieCheck.vue component:
           // they keep events long after the defaults pruned them, so an
           // account that looks years-dead here sometimes has recent activity
           // only there — a false zombie otherwise.
-          if (newestDays(events) === null || newestDays(events) >= ALIVE_DAYS) {
-            const deepRelays = DEEP_RELAYS.filter(
-              (url) => !RELAYS.includes(url) && !extraRelays.includes(url),
-            );
+          if (!settledAlive(currentEvents())) {
+            const deepRelays = DEEP_RELAYS.filter((url) => {
+              const k = relayKey(url);
+              if (!k || queriedKeys.has(k)) return false;
+              queriedKeys.add(k);
+              return true;
+            });
             if (deepRelays.length) {
               extraQueried.push(...deepRelays);
               const deep = await scanRelays(
-                pool, deepRelays, { authors: [hex], limit: 20 },
-                'high-retention relays',
+                pool, deepRelays, hex, 20, 'high-retention relays', settledAlive,
               );
-              events.push(...deep);
+              anyReachable = anyReachable || deep.reachable;
+              addEvents(deep.events);
               if (!profileEvents.length) {
                 const deepProfiles = await pool.querySync(
                   deepRelays, { kinds: [0], authors: [hex], limit: 5 },
@@ -1056,9 +1206,24 @@ Classification bands mirror the in-app ZombieCheck.vue component:
           }
         }
 
-        const sorted = events.slice().sort((a, b) => b.created_at - a.created_at);
+        // No relay answered at all — that's a network failure, not a dead account.
+        if (!anyReachable) {
+          throw new Error(
+            'Could not reach any relay to check this user. Check your connection and try again.',
+          );
+        }
+
+        // A verified kind-0 profile event is itself a signed liveness event;
+        // fold it in if newer than what the activity scan returned.
+        for (const pe of profileEvents) {
+          if (pe?.id && pe.pubkey === hex && typeof pe.created_at === 'number') {
+            addEvents([pe]);
+          }
+        }
+
+        const sorted = currentEvents();
         const newest = sorted[0] || null;
-        const days = newestDays(events);
+        const days = newestDays(sorted);
 
         // Track deletion-request history across ALL fetched profile events,
         // not just the latest — mirrors getProfileMetadata() in
@@ -1068,11 +1233,13 @@ Classification bands mirror the in-app ZombieCheck.vue component:
         let deleted = false;
         let everMarkedDeleted = false;
         let firstMarkedDeletedAt = null;
+        let markedDeletedAt = null;
         if (profileEvents.length) {
           const byDate = profileEvents.slice().sort((a, b) => b.created_at - a.created_at);
           const latest = byDate[0];
           try { profile = JSON.parse(latest.content) || {}; } catch (_) { profile = {}; }
           deleted = profile.deleted === true || profile.deleted === 'true';
+          if (deleted) markedDeletedAt = latest.created_at;
 
           for (const evt of byDate) {
             try {
@@ -1086,6 +1253,20 @@ Classification bands mirror the in-app ZombieCheck.vue component:
               }
             } catch (_) { /* already logged during the primary parse pass above */ }
           }
+        }
+
+        // Cross-validate deletion flag against activity: if the user signed
+        // events strictly (> 1 hour) after the deleted profile event and
+        // within the 120-day active window, treat them as active, not burned.
+        if (
+          deleted &&
+          newest &&
+          markedDeletedAt != null &&
+          newest.created_at > markedDeletedAt + 3600 &&
+          days !== null &&
+          days < 120
+        ) {
+          deleted = false;
         }
 
         const deletionStatus = buildDeletionStatus(deleted, everMarkedDeleted, firstMarkedDeletedAt);
@@ -1182,11 +1363,12 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       if (looksLikeIdentifier(preset)) {
         check();
       } else {
-        // Raw search text (dashboard More Tools links): resolve to the top
-        // name match, then check that profile.
+        // Raw search text (dashboard More Tools links): resolve to the best
+        // non-bridged name match, then check that profile.
         els.progress.textContent = 'Resolving name…';
-        searchUsers(preset, 1).then((events) => {
-          const profile = events[0] ? parseProfile(events[0]) : null;
+        searchUsers(preset, 15).then((events) => {
+          const profiles = events.map(parseProfile).filter(Boolean);
+          const profile = pickBestProfile(preset, profiles);
           if (profile) {
             els.input.value = profile.display_name || profile.name || preset;
             check(profile.pubkey);
