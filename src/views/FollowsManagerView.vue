@@ -593,7 +593,7 @@ export default {
         }
       } catch (error) {
         console.error('Failed to unfollow account:', error);
-        this.showError('Failed to unfollow account. See console for details.');
+        this.showError(error.message || 'Failed to unfollow account. See console for details.');
         
         // Remove loading state on failure
         this.followList = this.followList.map(follow => {

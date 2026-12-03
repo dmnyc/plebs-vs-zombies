@@ -362,15 +362,34 @@ class BackupService {
       
       console.log('👤 Current user pubkey:', currentPubkey);
       
+      // Check the newest live kind:3 across write + default relays so the
+      // restored event is always dated strictly newer (even if a clobbering
+      // client had a fast clock) and ensure the user's NIP-65 write relays
+      // are loaded for publishing.
+      let latestKnown = nostrService.newestWithOwnCopy?.(3, []) || null;
+      if (typeof nostrService.fetchCurrentFollowListEvents === 'function') {
+        try {
+          const live = await nostrService.fetchCurrentFollowListEvents();
+          if (live?.mostRecentEvent) {
+            latestKnown = live.mostRecentEvent;
+          }
+        } catch (checkError) {
+          console.warn('⚠️ Could not check latest kind:3 before restore:', checkError.message);
+        }
+      }
+
       // Create new tags for the contacts event (kind 3)
       const tags = backup.follows.map(pubkey => ['p', pubkey]);
       
       console.log('🏷️ Created tags for', tags.length, 'follows');
       
       // Create the follow list event using the same pattern as createUnfollowEvent
+      const nowSeconds = Math.floor(Date.now() / 1000);
       const event = {
         kind: 3, // Kind 3 = Contact List
-        created_at: Math.floor(Date.now() / 1000),
+        created_at: latestKnown
+          ? Math.max(nowSeconds, latestKnown.created_at + 1)
+          : nowSeconds,
         tags: tags,
         content: '' // Follow lists typically have empty content
       };
@@ -419,7 +438,9 @@ class BackupService {
       
       // Ensure we have fresh relay list for publishing
       console.log('🔗 Ensuring fresh relay list...');
-      if (!nostrService.userRelayList || nostrService.userRelayList.length === 0) {
+      if (typeof nostrService.ensureUserRelayList === 'function') {
+        await nostrService.ensureUserRelayList();
+      } else if (!nostrService.userRelayList) {
         await nostrService.fetchUserRelayList();
       }
       

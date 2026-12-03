@@ -11,6 +11,7 @@ import * as vertexRelayService from "./vertexRelayService.js";
 import zombieClassificationSettings from "./settings/zombieClassificationSettings.js";
 import { provesAlive } from "./activityEvidence.js";
 import { markDeliberateEdit } from "../lib/lazarus/deliberate.js";
+import { readLazarusCurrent } from "../lib/lazarus/relays.js";
 
 // Liveness detection: any event a user signs proves their key is still in use.
 // A lurker who only reacts, zaps, or edits their mute list is alive, not a
@@ -119,8 +120,10 @@ class NostrService {
 
     // NIP-65 relay lists
     this.userRelayList = null; // User's own relay preferences
+    this.userRelayListPubkey = null; // Pubkey owning userRelayList
     this.followsRelayLists = new Map(); // Map of pubkey -> relay list
     this.followListConflict = null; // Split-brain detection from the last getFollowList()
+    this.lastFollowListEvent = null; // Last observed/published kind:3 summary for pre-publish guard
 
     // Cross-scan last-seen cache (liveness-positive only — see
     // getProfilesActivity's prefilter). Loaded lazily per scan so a
@@ -1157,33 +1160,115 @@ class NostrService {
     return profileMap;
   }
 
-  async getFollowList() {
+  countValidFollowPubkeys(event) {
+    if (!event || !Array.isArray(event.tags)) return 0;
+    const valid = new Set();
+    for (const tag of event.tags) {
+      if (tag[0] !== "p" || !tag[1] || typeof tag[1] !== "string") continue;
+      if (tag[1].length === 64 && /^[0-9a-fA-F]+$/.test(tag[1])) {
+        valid.add(tag[1]);
+      }
+    }
+    return valid.size;
+  }
+
+  /**
+   * Ensure the active account's NIP-65 relay list is loaded (including after
+   * restored sessions, NIP-46 reconnects, or in-session account switches).
+   */
+  async ensureUserRelayList() {
+    if (!this.pubkey) return null;
+    if (this.userRelayList && this.userRelayListPubkey === this.pubkey) {
+      return this.userRelayList;
+    }
+    try {
+      return await this.fetchUserRelayList();
+    } catch (error) {
+      console.warn("⚠️ Failed to load user relay list:", error.message);
+      return null;
+    }
+  }
+
+  /**
+   * Fetch kind:3 follow list events from both NDK's default relays and the
+   * user's NIP-65 write relays so a stale default relay cannot hide a newer
+   * follow list living on the user's write relays.
+   */
+  async fetchCurrentFollowListEvents() {
     if (!this.pubkey) {
       throw new Error("Public key not set");
     }
 
     await this.initialize();
+    await this.ensureUserRelayList();
 
-    // Get the most recent kind 3 (contacts) event with a longer timeout
+    const writeRelays =
+      this.userRelayList &&
+      (!this.userRelayListPubkey || this.userRelayListPubkey === this.pubkey)
+        ? this.getWriteRelays(this.userRelayList)
+        : [];
+
     const followListFilter = {
       kinds: [3],
       authors: [this.pubkey],
       limit: 5, // Get a few recent events to ensure we have the latest
     };
 
-    console.log("Fetching follow list...");
-    const events = await this.ndk.fetchEvents(
-      followListFilter,
-      {},
-      this.relaySetFor(),
-    );
+    const [ndkResult, writeAnswers] = await Promise.all([
+      this.ndk
+        .fetchEvents(followListFilter, {}, this.relaySetFor())
+        .catch((error) => {
+          console.warn("⚠️ NDK kind:3 fetch failed:", error.message);
+          return new Set();
+        }),
+      writeRelays.length > 0
+        ? readLazarusCurrent(3, this.pubkey, writeRelays).catch((error) => {
+            console.warn("⚠️ Write-relay kind:3 fetch failed:", error.message);
+            return [];
+          })
+        : Promise.resolve([]),
+    ]);
 
+    const byId = new Map();
+    for (const event of Array.from(ndkResult || [])) {
+      if (event && event.id && (!event.pubkey || event.pubkey === this.pubkey)) {
+        byId.set(event.id, event);
+      }
+    }
+    for (const answer of writeAnswers) {
+      for (const event of answer.events || []) {
+        if (event && event.id && event.pubkey === this.pubkey) {
+          byId.set(event.id, event);
+        }
+      }
+    }
+
+    const events = Array.from(byId.values());
+    const writeRelaysAnswered = writeAnswers.filter((a) => a.answered).length;
     const mostRecentEvent = this.newestWithOwnCopy(3, events);
+
+    return {
+      events,
+      mostRecentEvent,
+      writeRelays,
+      writeRelaysAnswered,
+      writeAnswers,
+    };
+  }
+
+  async getFollowList() {
+    if (!this.pubkey) {
+      throw new Error("Public key not set");
+    }
+
+    console.log("Fetching follow list...");
+    const { events: eventArray, mostRecentEvent } =
+      await this.fetchCurrentFollowListEvents();
+
     if (!mostRecentEvent) {
       console.log("No follow list events found");
       return [];
     }
-    const eventArray = Array.from(events || []);
 
     // Detect split-brain: when several distinct follow-list versions exist
     // across relays, a client holding a stale copy can republish it and
@@ -1267,6 +1352,13 @@ class NostrService {
         `⚠️ Filtered out ${filteredCount} invalid/duplicate entries from follow list`,
       );
     }
+
+    this.lastFollowListEvent = {
+      pubkey: this.pubkey,
+      id: mostRecentEvent.id,
+      created_at: mostRecentEvent.created_at,
+      followCount: validFollowList.length,
+    };
 
     console.log(`Valid follow list contains ${validFollowList.length} follows`);
     return validFollowList;
@@ -1799,6 +1891,14 @@ class NostrService {
       (event.created_at === known.created_at && event.id < known.id)
     ) {
       this.ownEvents.set(event.kind, event);
+      if (event.kind === 3) {
+        this.lastFollowListEvent = {
+          pubkey: event.pubkey,
+          id: event.id,
+          created_at: event.created_at,
+          followCount: this.countValidFollowPubkeys(event),
+        };
+      }
     }
   }
 
@@ -2395,7 +2495,7 @@ class NostrService {
     return retryResults;
   }
 
-  async createUnfollowEvent(pubkeysToRemove) {
+  async createUnfollowEvent(pubkeysToRemove, options = {}) {
     if (!this.pubkey) {
       throw new Error("Public key not set");
     }
@@ -2411,28 +2511,32 @@ class NostrService {
       throw new Error("No pubkeys to remove");
     }
 
-    // Get the complete current contacts event (not just the pubkeys)
-    await this.initialize();
+    // Fetch the complete current contacts event from BOTH default relays and
+    // the user's NIP-65 write relays so a stale default relay cannot hand the
+    // purge an older list (and ensure userRelayList is loaded for publishing).
+    const {
+      events: eventArray,
+      mostRecentEvent,
+      writeRelays,
+      writeRelaysAnswered,
+    } = await this.fetchCurrentFollowListEvents();
 
-    const followListFilter = {
-      kinds: [3],
-      authors: [this.pubkey],
-      limit: 5,
-    };
-
-    const events = await this.ndk.fetchEvents(
-      followListFilter,
-      {},
-      this.relaySetFor(),
-    );
-
-    // The newest version found, or this session's own copy if that is newer:
-    // a stale relay must not hand the purge a list it has since replaced.
-    const mostRecentEvent = this.newestWithOwnCopy(3, events);
     if (!mostRecentEvent) {
       throw new Error("No follow list events found");
     }
-    const eventArray = Array.from(events || []);
+
+    // Confirm at least one declared NIP-65 write relay answered before signing
+    // a new kind:3: otherwise a stale default relay could feed us an older list
+    // and republishing would overwrite purges made on other relays/sessions.
+    if (
+      !options.skipWriteRelayCheck &&
+      writeRelays.length > 0 &&
+      writeRelaysAnswered === 0
+    ) {
+      throw new Error(
+        "Could not confirm your current follow list on any of your write relays. Refusing to publish kind:3 to avoid overwriting your follows with a stale list. Check your relay connections and try again.",
+      );
+    }
 
     console.log(
       `Found ${eventArray.length} follow list events, using most recent from ${new Date(mostRecentEvent.created_at * 1000)}`,
@@ -2459,6 +2563,50 @@ class NostrService {
     console.log(
       `Filtered user follows: ${userFollowTags.length} -> ${newUserFollowTags.length} (removed ${userFollowTags.length - newUserFollowTags.length})`,
     );
+
+    // Guard against republishing a stale or unexpectedly drifted kind:3.
+    if (!options.force) {
+      const known =
+        this.lastFollowListEvent &&
+        this.lastFollowListEvent.pubkey === this.pubkey
+          ? this.lastFollowListEvent
+          : null;
+      const expectedCount =
+        typeof options.expectedFollowCount === "number"
+          ? options.expectedFollowCount
+          : known?.followCount;
+      const fetchedValidCount = this.countValidFollowPubkeys(mostRecentEvent);
+      const newValidCount = this.countValidFollowPubkeys({
+        tags: newUserFollowTags,
+      });
+
+      if (known && mostRecentEvent.id !== known.id) {
+        if (mostRecentEvent.created_at < known.created_at) {
+          throw new Error(
+            `Relays returned an older follow list (${fetchedValidCount} follows) than the one you scanned (${known.followCount} follows). Refusing to publish kind:3 to avoid restoring previously unfollowed accounts. Please refresh and try again.`,
+          );
+        }
+      }
+
+      if (
+        typeof expectedCount === "number" &&
+        expectedCount > 0 &&
+        (!known || mostRecentEvent.id !== known.id)
+      ) {
+        if (newValidCount > expectedCount) {
+          throw new Error(
+            `Follow list mismatch detected before publishing: relays returned ${fetchedValidCount} follows (expected ~${expectedCount}), so unfollowing would increase your count to ${newValidCount}. Refusing to publish kind:3 — please re-scan or check Recovery first.`,
+          );
+        }
+
+        const drift = Math.abs(fetchedValidCount - expectedCount);
+        if (drift >= 25 || drift / expectedCount >= 0.1) {
+          throw new Error(
+            `Your live follow list changed significantly since you scanned (${expectedCount} → ${fetchedValidCount} follows). Refusing to publish kind:3 without a fresh scan — please re-scan or check Recovery first.`,
+          );
+        }
+      }
+    }
 
     // Combine the preserved non-user tags with the filtered user follow tags
     const tags = [...nonUserTags, ...newUserFollowTags];
@@ -2555,7 +2703,11 @@ class NostrService {
 
     // Log signing method being used
     console.log("🔌 Using signing method:", this.signingMethod);
-    if (this.signingMethod === "nip07" && window.nostr) {
+    if (
+      this.signingMethod === "nip07" &&
+      typeof window !== "undefined" &&
+      window.nostr
+    ) {
       const extensionType = window.nostr.constructor?.name || "unknown";
       console.log("🔌 Extension type:", extensionType);
     }
@@ -2567,16 +2719,28 @@ class NostrService {
 
       console.log("✅ Event signed successfully:", signedEvent.id);
 
-      // Publish to relays using simple WebSocket connections
+      // Publish to relays (NIP-65 write relays + default relays)
       const publishResults = await this.publishEventToRelays(signedEvent);
 
       console.log(
-        `✅ Event published to ${publishResults.successful}/${this.getPublishRelays().length} relays`,
+        `✅ Event published to ${publishResults.successful}/${publishResults.total} relays`,
       );
 
       if (publishResults.successful === 0) {
         throw new Error(
           "Failed to publish to any relays. Please check your internet connection.",
+        );
+      }
+
+      const normalizedWriteSet = new Set(
+        writeRelays.map((u) => this.normalizeRelayUrl(u).toLowerCase()),
+      );
+      const writeRelaysAccepted = (publishResults.accepted || []).filter((u) =>
+        normalizedWriteSet.has(this.normalizeRelayUrl(u).toLowerCase()),
+      ).length;
+      if (writeRelays.length > 0 && writeRelaysAccepted === 0) {
+        console.warn(
+          `⚠️ None of your ${writeRelays.length} NIP-65 write relay(s) accepted the kind:3 update (accepted by ${publishResults.successful} other relay(s)). Other clients reading your write relays may still see an older list.`,
         );
       }
 
@@ -2590,6 +2754,8 @@ class NostrService {
         removedCount: pubkeysToRemove.length,
         newFollowCount: newUserFollowTags.length,
         publishedToRelays: publishResults.successful,
+        writeRelaysAccepted,
+        writeRelaysTotal: writeRelays.length,
       };
     } catch (signingError) {
       console.error("❌ Signing failed:", signingError);
@@ -2653,6 +2819,9 @@ class NostrService {
   }
 
   async publishEventToRelays(signedEvent, relays = null) {
+    if (!relays && this.pubkey) {
+      await this.ensureUserRelayList();
+    }
     const relaysToUse = relays || this.getPublishRelays();
 
     if (!relaysToUse || relaysToUse.length === 0) {
@@ -2789,7 +2958,10 @@ class NostrService {
     this.follows.clear();
     this.ownEvents.clear();
     this.userRelayList = null;
+    this.userRelayListPubkey = null;
     this.followsRelayLists.clear();
+    this.followListConflict = null;
+    this.lastFollowListEvent = null;
 
     // Clear NIP-07 specific state
     this.extensionConnected = false;
@@ -2878,6 +3050,9 @@ class NostrService {
                 // Initialize NDK connection
                 await this.initialize();
 
+                // Load user's NIP-65 relay list so purges & reads include their write relays
+                await this.ensureUserRelayList();
+
                 console.log("✅ NIP-07 session restored successfully");
 
                 // Trigger relay sync (non-blocking, delayed to allow initialization)
@@ -2943,6 +3118,9 @@ class NostrService {
 
         // Initialize NDK with NIP-46 signer
         await this.initialize();
+
+        // Load user's NIP-65 relay list so purges & reads include their write relays
+        await this.ensureUserRelayList();
 
         console.log("✅ NIP-46 session restored successfully");
 
@@ -3462,8 +3640,12 @@ class NostrService {
       return null;
     }
 
-    const relayList = await this.fetchRelayList(this.pubkey);
-    this.userRelayList = relayList;
+    const targetPubkey = this.pubkey;
+    const relayList = await this.fetchRelayList(targetPubkey);
+    if (this.pubkey === targetPubkey) {
+      this.userRelayList = relayList;
+      this.userRelayListPubkey = targetPubkey;
+    }
     console.log("📋 fetchUserRelayList result:", !!relayList);
     return relayList;
   }
@@ -4205,63 +4387,17 @@ class NostrService {
     // profiles — whose write relays may be flaky or auth-gated — with a note
     // that landed nowhere widely readable. Unioning the defaults gives every
     // event a reliable home while still honoring the user's outbox.
-    const writeRelays = this.userRelayList
-      ? this.getWriteRelays(this.userRelayList)
-      : [];
+    const writeRelays =
+      this.userRelayList &&
+      (!this.userRelayListPubkey || this.userRelayListPubkey === this.pubkey)
+        ? this.getWriteRelays(this.userRelayList)
+        : [];
     const combined = dedupe([...writeRelays, ...this.relays]);
 
     console.log(
       `📡 Publishing to ${combined.length} relay(s): ${writeRelays.length} user write + ${this.relays.length} default (deduped)`,
     );
     return combined;
-  }
-
-  async restoreNip46Session() {
-    try {
-      const restored = await this.nip46Service.restoreConnection();
-      if (restored) {
-        // Get pubkey from restored connection
-        this.pubkey = await this.nip46Service.getPublicKey();
-
-        // Load user profile
-        await this.loadUserProfile();
-
-        // Initialize NDK with NIP-46 signer
-        await this.initialize();
-
-        console.log("✅ NIP-46 session restored successfully");
-
-        // Trigger relay sync (non-blocking, delayed to allow initialization)
-        setTimeout(() => {
-          console.log(
-            "🔄 Triggering automatic relay sync on NIP-46 session restore...",
-          );
-          syncManager
-            .syncAll()
-            .then((result) => {
-              if (result.success) {
-                console.log(
-                  `✅ Auto-sync complete: synced ${result.synced.length} services`,
-                );
-              } else {
-                console.warn(
-                  "⚠️ Auto-sync failed:",
-                  result.error || result.message,
-                );
-              }
-            })
-            .catch((error) => {
-              console.warn("⚠️ Auto-sync error:", error);
-            });
-        }, 1000); // Delay 1 second to allow full initialization
-
-        return true;
-      }
-    } catch (error) {
-      console.error("Failed to restore NIP-46 session:", error);
-    }
-
-    return false;
   }
 }
 
