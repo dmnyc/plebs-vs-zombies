@@ -35,7 +35,7 @@ const KEY = (pubkey) => `backups:${pubkey}`;
 beforeEach(() => {
   memory.clear();
   nostr.pubkey = "abc123";
-  backupService.backups = [];
+  backupService.clearCache();
 });
 
 describe("backup storage scoping", () => {
@@ -47,14 +47,36 @@ describe("backup storage scoping", () => {
     expect((await backupService.getBackups(true))[0].notes).toBe("before purge");
   });
 
-  it("hides another account's backups", async () => {
-    memory.set(KEY("abc123"), [{ id: "1", pubkey: "abc123" }]);
-    const mine = await backupService.getBackups(true);
+  it("hides another account's backups without clearing in-memory cache or forcing reload", async () => {
+    await backupService.createBackup("account A backup");
+    const mine = await backupService.getBackups();
     expect(mine).toHaveLength(1);
 
+    // Switch accounts in-session (no page reload, no forceReload, no manual cache clear)
     nostr.pubkey = "other";
-    backupService.backups = [];
-    expect(await backupService.getBackups(true)).toEqual([]);
+    expect(await backupService.getBackups()).toEqual([]);
+
+    // Creating a backup on the new account must not carry over the old account's entries
+    await backupService.createBackup("account B backup");
+    const otherBackups = await backupService.getBackups();
+    expect(otherBackups).toHaveLength(1);
+    expect(otherBackups[0].notes).toBe("account B backup");
+    expect(otherBackups[0].pubkey).toBe("other");
+    expect(memory.get(KEY("other"))).toHaveLength(1);
+    expect(memory.get(KEY("abc123"))).toHaveLength(1);
+  });
+
+  it("self-heals foreign-pubkey entries that leaked into the current account's scoped key", async () => {
+    memory.set(KEY("other"), [
+      { id: "foreign-1", pubkey: "abc123", followCount: 171 },
+      { id: "mine-1", pubkey: "other", followCount: 1093 },
+      { id: "foreign-2", pubkey: "abc123", followCount: 171 },
+    ]);
+    nostr.pubkey = "other";
+
+    const cleaned = await backupService.getBackups();
+    expect(cleaned.map((b) => b.id)).toEqual(["mine-1"]);
+    expect(memory.get(KEY("other")).map((b) => b.id)).toEqual(["mine-1"]);
   });
 
   it("deletes by id", async () => {
@@ -100,5 +122,28 @@ describe("legacy unscoped migration (#78 regression)", () => {
     memory.set("backups", [{ id: "old", pubkey: "someone" }]);
     expect(await backupService.getBackups(true)).toEqual([]);
     expect(memory.has("backups")).toBe(true);
+  });
+});
+
+describe("immunity storage scoping across account switches", () => {
+  it("isolates immunePubkeys and immunityReasons per account without manual cache clear", async () => {
+    const immunityService = (await import("../src/services/immunityService.js")).default;
+    immunityService.clearCache();
+
+    nostr.pubkey = "abc123";
+    await immunityService.grantImmunity("friend-a", "VIP");
+    expect(immunityService.hasImmunity("friend-a")).toBe(true);
+    expect(memory.has("immunityReasons")).toBe(false);
+    expect(memory.get("immunityReasons:abc123")["friend-a"].reason).toBe("VIP");
+
+    // Switch accounts without manual cache clear
+    nostr.pubkey = "other";
+    expect(immunityService.hasImmunity("friend-a")).toBe(false);
+    expect(immunityService.getImmunePubkeys()).toEqual([]);
+
+    await immunityService.grantImmunity("friend-b", "Dev");
+    expect(memory.get("immunePubkeys:other")).toEqual(["friend-b"]);
+    expect(memory.get("immunePubkeys:abc123")).toEqual(["friend-a"]);
+    expect(memory.get("immunityReasons:other")["friend-b"].reason).toBe("Dev");
   });
 });
