@@ -184,4 +184,43 @@ describe("analyzeFollows fallback gating", () => {
     expect(ns.aggressiveActivityRetry).toHaveBeenCalled(); // stale => still searched
     expect(captured?.get(staleUser)).toEqual(keep); // ...but not downgraded
   });
+
+  it("sends users with stale Pass-1 events to smartRelayRetry and keeps newer evidence", async () => {
+    installNdk(async () => new Set());
+    const pass1Stale = [{ id: "p1", kind: 1, created_at: now - 180 * 86400 }];
+    const pass1Fresh = [{ id: "p1f", kind: 1, created_at: now - 4 * 86400 }];
+    const smartFresh = [{ id: "sf", kind: 1, created_at: now - 1 * 86400 }];
+    let captured;
+    scout.getProfilesActivityScout = vi.fn(
+      async () =>
+        new Map([
+          [staleUser, pass1Stale],
+          [freshUser, pass1Fresh],
+          [silentUser, []],
+        ]),
+    );
+    ns.smartRelayRetry = vi.fn(
+      async () =>
+        new Map([
+          [staleUser, smartFresh],
+          [silentUser, []],
+        ]),
+    );
+    ns.aggressiveActivityRetry = vi.fn(
+      async () => new Map([[silentUser, []]]),
+    );
+    scout.addProfileSamples = vi.fn(async () => {});
+    const zs = (await import("../src/services/zombieService.js")).default;
+    zs.classifyZombies = vi.fn((map) => {
+      captured = map;
+      return { fresh: [], rotting: [], ancient: [], active: [] };
+    });
+
+    await scout.analyzeFollows([staleUser, freshUser, silentUser]).catch(() => {});
+
+    const smartAsked = ns.smartRelayRetry.mock.calls[0]?.[0] ?? [];
+    expect(smartAsked.sort()).toEqual([staleUser, silentUser].sort());
+    expect(smartAsked).not.toContain(freshUser);
+    expect(captured?.get(staleUser)).toEqual(smartFresh);
+  });
 });

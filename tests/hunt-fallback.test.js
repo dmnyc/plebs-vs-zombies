@@ -77,4 +77,40 @@ describe("scanForZombies fallback", () => {
     const newest = classified.get(STALE)[0].created_at;
     expect(newest).toBeGreaterThan(now() - 250 * DAY); // kept the 200-day event
   });
+
+  it("sends users with stale Pass-1 events to smartRelayRetry instead of skipping retry", async () => {
+    // Pass 1 found a single 200-day-old event on default relays for STALE,
+    // while FRESH already proved alive and GONE had 0 events.
+    ns.getProfilesActivity.mockResolvedValue(
+      new Map([[STALE, ev(200)], [GONE, []], [FRESH, ev(3)]]),
+    );
+    ns.smartRelayRetry.mockResolvedValue(
+      new Map([[STALE, ev(1)], [GONE, []]]),
+    );
+    ns.aggressiveActivityRetry.mockResolvedValue(new Map([[GONE, []]]));
+
+    await zombieService.scanForZombies(true, null, false);
+
+    const smartAsked = ns.smartRelayRetry.mock.calls[0][0];
+    expect(smartAsked.sort()).toEqual([STALE, GONE].sort());
+    expect(smartAsked).not.toContain(FRESH);
+    expect(classified.get(STALE)[0].created_at).toBeGreaterThan(now() - 5 * DAY);
+  });
+
+  it("never lets smartRelayRetry overwrite a newer Pass-1 event with a staler one", async () => {
+    ns.getProfilesActivity.mockResolvedValue(
+      new Map([[STALE, ev(150)], [GONE, []], [FRESH, ev(2)]]),
+    );
+    ns.smartRelayRetry.mockResolvedValue(
+      new Map([[STALE, ev(300)], [GONE, []]]),
+    );
+    ns.aggressiveActivityRetry.mockResolvedValue(
+      new Map([[STALE, []], [GONE, []]]),
+    );
+
+    await zombieService.scanForZombies(true, null, false);
+
+    const newest = classified.get(STALE)[0].created_at;
+    expect(newest).toBeGreaterThan(now() - 180 * DAY); // kept the 150-day event
+  });
 });

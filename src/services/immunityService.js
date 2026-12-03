@@ -10,6 +10,7 @@ localforage.config({
 class ImmunityService {
   constructor() {
     this.immunePubkeys = new Set();
+    this.loadedKey = null;
   }
 
   // Immunity is per-account: the immune list holds pubkeys the CURRENT
@@ -20,13 +21,20 @@ class ImmunityService {
       : `${base}:anonymous`;
   }
 
+  clearCache() {
+    this.immunePubkeys = new Set();
+    this.loadedKey = null;
+  }
+
   /**
    * Load the immunity list from storage
    */
   async loadImmunityList() {
     try {
-      const immuneList = await localforage.getItem(this.scopedKey('immunePubkeys')) || [];
+      const key = this.scopedKey('immunePubkeys');
+      const immuneList = await localforage.getItem(key) || [];
       this.immunePubkeys = new Set(immuneList);
+      this.loadedKey = key;
       return this.immunePubkeys;
     } catch (error) {
       console.error('Failed to load immunity list:', error);
@@ -39,8 +47,10 @@ class ImmunityService {
    */
   async saveImmunityList() {
     try {
+      const key = this.scopedKey('immunePubkeys');
       const immuneArray = Array.from(this.immunePubkeys);
-      await localforage.setItem(this.scopedKey('immunePubkeys'), immuneArray);
+      await localforage.setItem(key, immuneArray);
+      this.loadedKey = key;
       return true;
     } catch (error) {
       console.error('Failed to save immunity list:', error);
@@ -53,16 +63,20 @@ class ImmunityService {
    */
   async grantImmunity(pubkey, reason = '') {
     if (!pubkey) return false;
+    if (this.loadedKey !== this.scopedKey('immunePubkeys')) {
+      await this.loadImmunityList();
+    }
     
     this.immunePubkeys.add(pubkey);
     
     // Store the reason for immunity
-    const immunityReasons = await localforage.getItem(this.scopedKey('immunityReasons')) || {};
+    const reasonsKey = this.scopedKey('immunityReasons');
+    const immunityReasons = await localforage.getItem(reasonsKey) || {};
     immunityReasons[pubkey] = {
       reason,
       timestamp: Date.now()
     };
-    await localforage.setItem('immunityReasons', immunityReasons);
+    await localforage.setItem(reasonsKey, immunityReasons);
     
     return await this.saveImmunityList();
   }
@@ -72,13 +86,17 @@ class ImmunityService {
    */
   async revokeImmunity(pubkey) {
     if (!pubkey) return false;
+    if (this.loadedKey !== this.scopedKey('immunePubkeys')) {
+      await this.loadImmunityList();
+    }
     
     this.immunePubkeys.delete(pubkey);
     
     // Remove the reason
-    const immunityReasons = await localforage.getItem(this.scopedKey('immunityReasons')) || {};
+    const reasonsKey = this.scopedKey('immunityReasons');
+    const immunityReasons = await localforage.getItem(reasonsKey) || {};
     delete immunityReasons[pubkey];
-    await localforage.setItem('immunityReasons', immunityReasons);
+    await localforage.setItem(reasonsKey, immunityReasons);
     
     return await this.saveImmunityList();
   }
@@ -87,6 +105,7 @@ class ImmunityService {
    * Check if a pubkey has immunity
    */
   hasImmunity(pubkey) {
+    if (this.loadedKey !== this.scopedKey('immunePubkeys')) return false;
     return this.immunePubkeys.has(pubkey);
   }
 
@@ -94,6 +113,7 @@ class ImmunityService {
    * Get all immune pubkeys
    */
   getImmunePubkeys() {
+    if (this.loadedKey !== this.scopedKey('immunePubkeys')) return [];
     return Array.from(this.immunePubkeys);
   }
 
@@ -115,6 +135,9 @@ class ImmunityService {
    */
   async getAllImmunityRecords() {
     try {
+      if (this.loadedKey !== this.scopedKey('immunePubkeys')) {
+        await this.loadImmunityList();
+      }
       const immunityReasons = await localforage.getItem(this.scopedKey('immunityReasons')) || {};
       const immunePubkeys = this.getImmunePubkeys();
       

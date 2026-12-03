@@ -218,7 +218,7 @@
           </div>
         </div>
         
-        <div v-else-if="purging" class="card mb-6 p-5 sm:p-8 text-center">
+        <div v-else-if="purging" ref="purgingCard" class="card mb-6 p-5 sm:p-8 text-center">
           <h3 class="section-title">Purging Zombies...</h3>
           <div class="spinner-lg mb-4"></div>
           <p class="text-gray-300">Please wait while we purge the selected zombies.</p>
@@ -1069,6 +1069,17 @@ export default {
     }
   },
   watch: {
+    purging(isPurging) {
+      if (!isPurging) return;
+      this.$nextTick(() => {
+        const el = this.$refs.purgingCard;
+        if (el && typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    },
     scanProgress() {
       if (this.scanning) this.updateEasterEgg();
     },

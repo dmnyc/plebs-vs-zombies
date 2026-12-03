@@ -1910,6 +1910,8 @@ export default {
       // Scans belong to the session — stop and forget them on the way out.
       scanManager.cancel();
       nostrService.logout();
+      backupService.clearCache();
+      immunityService.clearCache();
       this.isConnected = false;
       this.userProfile = null;
       this.userDropdownOpen = false;
