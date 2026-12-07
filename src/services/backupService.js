@@ -12,6 +12,7 @@ localforage.config({
 class BackupService {
   constructor() {
     this.backups = [];
+    this.loadedKey = null;
   }
 
   // Backups are per-account: they hold one login's follow list, so two
@@ -20,6 +21,11 @@ class BackupService {
     return nostrService.pubkey
       ? `${base}:${nostrService.pubkey}`
       : `${base}:anonymous`;
+  }
+
+  clearCache() {
+    this.backups = [];
+    this.loadedKey = null;
   }
 
   /**
@@ -65,25 +71,28 @@ class BackupService {
    * Store a backup in local storage
    */
   async storeBackup(backup) {
-    // Get existing backups
-    const backups = await this.getBackups();
+    const key = this.scopedKey('backups');
+    // Get existing backups for the current account
+    const backups = [...(await this.getBackups())];
     
     // Add the new backup
     backups.push(backup);
     
     // Store the updated backups
-    await localforage.setItem(this.scopedKey('backups'), backups);
+    await localforage.setItem(key, backups);
     
     // Update the cached backups
     this.backups = backups;
+    this.loadedKey = key;
   }
 
   /**
    * Get all backups
    */
   async getBackups(forceReload = false) {
-    if (this.backups.length === 0 || forceReload) {
-      let backups = await localforage.getItem(this.scopedKey('backups'));
+    const key = this.scopedKey('backups');
+    if (this.loadedKey !== key || this.backups.length === 0 || forceReload) {
+      let backups = await localforage.getItem(key);
 
       // The per-account scoping (#78) skipped this service's method, so
       // every backup read and write threw until the method was added:
@@ -96,7 +105,7 @@ class BackupService {
         if (Array.isArray(legacy) && legacy.length > 0 && nostrService.pubkey) {
           const owned = legacy.filter((backup) => backup && backup.pubkey === nostrService.pubkey);
           if (owned.length > 0) {
-            await localforage.setItem(this.scopedKey('backups'), owned);
+            await localforage.setItem(key, owned);
             backups = owned;
           }
           // Adopted entries leave the legacy pool; entries owned by other
@@ -110,7 +119,20 @@ class BackupService {
         }
       }
 
-      this.backups = backups || [];
+      backups = Array.isArray(backups) ? backups : [];
+
+      // Self-heal if a previous account switch without a page reload wrote
+      // foreign backups from the stale in-memory cache into this account's key.
+      if (nostrService.pubkey && backups.length > 0) {
+        const owned = backups.filter((backup) => !backup?.pubkey || backup.pubkey === nostrService.pubkey);
+        if (owned.length !== backups.length) {
+          await localforage.setItem(key, owned);
+          backups = owned;
+        }
+      }
+
+      this.backups = backups;
+      this.loadedKey = key;
     }
 
     return this.backups;
@@ -128,11 +150,13 @@ class BackupService {
    * Delete a backup
    */
   async deleteBackup(id) {
+    const key = this.scopedKey('backups');
     const backups = await this.getBackups();
     const filteredBackups = backups.filter(backup => backup.id !== id);
     
-    await localforage.setItem(this.scopedKey('backups'), filteredBackups);
+    await localforage.setItem(key, filteredBackups);
     this.backups = filteredBackups;
+    this.loadedKey = key;
     
     return {
       success: true,
@@ -338,15 +362,34 @@ class BackupService {
       
       console.log('👤 Current user pubkey:', currentPubkey);
       
+      // Check the newest live kind:3 across write + default relays so the
+      // restored event is always dated strictly newer (even if a clobbering
+      // client had a fast clock) and ensure the user's NIP-65 write relays
+      // are loaded for publishing.
+      let latestKnown = nostrService.newestWithOwnCopy?.(3, []) || null;
+      if (typeof nostrService.fetchCurrentFollowListEvents === 'function') {
+        try {
+          const live = await nostrService.fetchCurrentFollowListEvents();
+          if (live?.mostRecentEvent) {
+            latestKnown = live.mostRecentEvent;
+          }
+        } catch (checkError) {
+          console.warn('⚠️ Could not check latest kind:3 before restore:', checkError.message);
+        }
+      }
+
       // Create new tags for the contacts event (kind 3)
       const tags = backup.follows.map(pubkey => ['p', pubkey]);
       
       console.log('🏷️ Created tags for', tags.length, 'follows');
       
       // Create the follow list event using the same pattern as createUnfollowEvent
+      const nowSeconds = Math.floor(Date.now() / 1000);
       const event = {
         kind: 3, // Kind 3 = Contact List
-        created_at: Math.floor(Date.now() / 1000),
+        created_at: latestKnown
+          ? Math.max(nowSeconds, latestKnown.created_at + 1)
+          : nowSeconds,
         tags: tags,
         content: '' // Follow lists typically have empty content
       };
@@ -395,7 +438,9 @@ class BackupService {
       
       // Ensure we have fresh relay list for publishing
       console.log('🔗 Ensuring fresh relay list...');
-      if (!nostrService.userRelayList || nostrService.userRelayList.length === 0) {
+      if (typeof nostrService.ensureUserRelayList === 'function') {
+        await nostrService.ensureUserRelayList();
+      } else if (!nostrService.userRelayList) {
         await nostrService.fetchUserRelayList();
       }
       

@@ -41,9 +41,11 @@ const LISTS = {
   ],
   "standalone zombiecheck (public/zombiecheck.html RELAYS)": [
     "wss://relay.primal.net",
-    "wss://relay.snort.social",
     "wss://purplepag.es",
-    "wss://relay.noswhere.com",
+    "wss://relay.nos.social",
+    "wss://relay.ditto.pub",
+    "wss://relay.nostr.net",
+    "wss://soloco.nl",
   ],
   "scout scan (scoutService.defaultRelays)": [
     "wss://relay.primal.net",
@@ -73,6 +75,8 @@ const LISTS = {
     "wss://atlas.nostr.land",
     "wss://relay.ditto.pub",
     "wss://relay.nostr.net",
+    "wss://relay.snort.social",
+    "wss://nostr.bitcoiner.social",
   ],
   "profile-fallback rung (vertexRelayService / zombiecheck fetchVertexProfile)": [
     "wss://relay.vertexlab.io",

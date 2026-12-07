@@ -115,13 +115,10 @@ export function requestStart(kind, target = null) {
 export function startHunt() {
   const id = begin('hunt', null);
   const createBackup = readBool('autoBackupOnScan', true);
-  const enhanced = readBool('useEnhancedScanning', false);
-  const method = enhanced ? 'scanForZombiesEnhanced' : 'scanForZombies';
-  console.log(`🔍 Using ${enhanced ? 'Enhanced' : 'Standard'} zombie scanning method`);
 
   return (async () => {
     try {
-      const result = await zombieService[method](true, (p) => reportProgress(id, p), createBackup);
+      const result = await zombieService.scanForZombies(true, (p) => reportProgress(id, p), createBackup);
       if (result?.success) finish(id, { status: 'done', result });
       else finish(id, { status: 'failed', error: result?.message || 'Unknown error' });
     } catch (error) {

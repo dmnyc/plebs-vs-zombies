@@ -90,32 +90,47 @@
             </h4>
           </div>
 
-          <!-- Generated Message -->
-          <div class="bg-gray-800 border border-gray-600 rounded-lg p-3.5 sm:p-4 mb-4">
-            <div class="text-sm font-mono leading-relaxed whitespace-pre-wrap break-words overflow-wrap-anywhere" v-html="formattedShareMessage"></div>
+          <!-- Published Note Preview -->
+          <div class="mb-4">
+            <NotePreview
+              :content="shareMessage"
+              :tags="noteTags"
+              :mention-names="noteMentionNames"
+              :author-name="noteReviewAuthorName"
+              :author-picture="noteReviewAuthorPicture"
+              :show-mention-notice="false"
+            />
           </div>
-          
+
+          <p
+            v-if="postError"
+            class="mb-3 p-3 bg-red-900/30 border border-red-700 rounded-lg text-sm text-red-300"
+          >
+            {{ postError }}
+          </p>
+
           <!-- Action Buttons -->
           <div class="flex flex-col gap-3">
             <button
-              @click="reviewNote"
+              @click="postToNostr"
               :disabled="posting || posted"
               :class="[
                 posted ? 'btn-success' : 'btn-nostr post-to-nostr-glow',
                 'w-full flex items-center justify-center gap-2 font-bold py-3 px-4 rounded-lg'
               ]"
             >
-              <span v-if="posting">⏳</span>
+              <span v-if="posting" class="spinner-sm inline-block"></span>
               <span v-else-if="posted">✅</span>
               <span v-else>🚀</span>
-              {{ posting ? 'Posting...' : posted ? 'Posted to Nostr!' : 'Post to Nostr' }}
+              {{ posting ? 'Publishing…' : posted ? 'Posted to Nostr!' : 'Post to Nostr' }}
             </button>
-
           </div>
           
           <p class="text-xs text-gray-500 mt-2 text-center">
-            <span v-if="!posted">Posting will create a public note on Nostr using your connected account</span>
-            <span v-else>Your victory has been shared!</span>
+            <span v-if="!posted">Nothing posts until you click Post to Nostr</span>
+            <span v-else class="text-green-400">
+              🎉 Posted to {{ postedRelayCount }} {{ postedRelayCount === 1 ? 'relay' : 'relays' }}! Your victory has been shared!
+            </span>
           </p>
 
           <!-- View the posted note on Nostr -->
@@ -271,46 +286,19 @@
         </div>
       </div>
     </div>
-
-    <!-- Status Modal -->
-    <ConfirmModal
-      :show="statusModal.show"
-      :title="statusModal.title"
-      :message="statusModal.message"
-      :type="statusModal.type"
-      confirmText="OK"
-      @confirm="closeStatusModal"
-      @cancel="closeStatusModal"
-    />
-
-    <!-- Mutable-style review gate: the exact victory note, previewed before
-         it can be signed or published. -->
-    <NoteReviewModal
-      :show="noteReview.show"
-      :content="shareMessage"
-      :tags="noteReview.tags"
-      :author-name="noteReviewAuthorName"
-      :author-picture="noteReviewAuthorPicture"
-      :posting="posting"
-      posting-label="Publishing…"
-      :error="noteReview.error || ''"
-      @back="noteReview.show = false"
-      @confirm="confirmNoteReview"
-    />
   </div>
 </template>
 
 <script>
+import { nip19 } from 'nostr-tools';
 import nostrService from '../services/nostrService';
 import zombieService from '../services/zombieService';
-import ConfirmModal from './ConfirmModal.vue';
-import NoteReviewModal from './NoteReviewModal.vue';
+import NotePreview from './NotePreview.vue';
 
 export default {
   name: 'ZombiePurgeCelebration',
   components: {
-    ConfirmModal,
-    NoteReviewModal
+    NotePreview
   },
   props: {
     purgeResult: {
@@ -340,16 +328,11 @@ export default {
     return {
       posting: false,
       posted: false,
+      postError: '',
+      postedRelayCount: 0,
       copied: false,
       postedNevent: null,
       copiedEventId: false,
-      // Mutable-style review gate: the exact note is previewed and nothing
-      // is signed until the user confirms in the modal.
-      noteReview: {
-        show: false,
-        tags: [],
-        error: null,
-      },
       nostrClients: [
         { name: 'Primal', url: 'https://primal.net/e/', icon: '/clients/primal.png', iconBg: 'bg-white', iconOk: true },
         { name: 'Jumble', url: 'https://jumble.social/notes/', icon: '/clients/jumble.png', iconBg: 'bg-white', iconOk: true },
@@ -360,12 +343,6 @@ export default {
         show: false,
         lightningAddress: 'plebsvszombies@rizful.com',
         qrCode: ''
-      },
-      statusModal: {
-        show: false,
-        title: '',
-        message: '',
-        type: 'success'
       }
     };
   },
@@ -376,6 +353,19 @@ export default {
     },
     noteReviewAuthorPicture() {
       return nostrService.userProfile?.picture || '';
+    },
+    noteMentionNames() {
+      return {
+        [this.developerNpub]: 'plebsvszombies',
+      };
+    },
+    noteTags() {
+      const { data: developerPubkey } = nip19.decode(this.developerNpub);
+      return [
+        ['client', 'Plebs vs. Zombies', '31990:acd7818ead75a59d18a96ed87c8c0db56c98785c7df34eaeb9ab11fc7add70e7:1736530923', 'wss://relay.primal.net'],
+        ['p', developerPubkey, '', 'plebsvszombies'],
+        ['t', 'PlebsVsZombies']
+      ];
     },
     thresholds() {
       return zombieService.zombieThresholds;
@@ -454,13 +444,6 @@ ${this.scoreBarEmojis.join('')}
 
 Follow nostr:${this.developerNpub} and join the hunt at: 🏹
 https://plebsvszombies.cc`;
-    },
-    formattedShareMessage() {
-      // Format the share message for display with styled mentions
-      // Replace the full npub with a styled @username for better UX
-      return this.shareMessage
-        .replace(new RegExp(`nostr:${this.developerNpub}`, 'g'), '<span style="color: #c084fc; font-weight: 500;">@plebsvszombies</span>')
-        .replace(/\n/g, '<br>');
     },
     scoreBarSquares() {
       // Create HTML-based colored squares for the UI display
@@ -544,52 +527,10 @@ https://plebsvszombies.cc`;
     }
   },
   methods: {
-    async noteTags() {
-      // Tags that ride with the victory note; also summarized in the review
-      // step (NoteReviewModal).
-      const { nip19 } = await import('nostr-tools');
-      const { data: developerPubkey } = nip19.decode(this.developerNpub);
-      return [
-        ['client', 'Plebs vs. Zombies', '31990:acd7818ead75a59d18a96ed87c8c0db56c98785c7df34eaeb9ab11fc7add70e7:1736530923', 'wss://relay.primal.net'],
-        ['p', developerPubkey, '', 'plebsvszombies'],
-        ['t', 'PlebsVsZombies'],
-        ['t', 'nostr'],
-        ['t', 'zombiehunting']
-      ];
-    },
-    reviewNote() {
-      // Mutable-style preview step: nothing is signed or published until
-      // the user confirms in the modal.
-      if (this.posting || this.posted) return;
-      this.noteReview = { show: true, tags: [], error: null };
-      this.noteTags().then((tags) => {
-        this.noteReview.tags = tags;
-      }).catch(() => {
-        this.noteReview.show = false;
-        this.showStatusModal('Error', 'Could not prepare the note. Try again.', 'error');
-      });
-    },
-    async confirmNoteReview() {
-      if (!this.noteReview.show || this.noteReview.posting) return;
-      this.noteReview.error = null;
-      try {
-        await this.postToNostr();
-        if (this.posted) {
-          this.noteReview.show = false;
-        } else {
-          // postToNostr reported the failure through its status modal
-          // (behind this one) — mirror it inline so the modal explains
-          // why it is still open.
-          this.noteReview.error = 'Posting failed — you can retry, or copy the message to post manually.';
-        }
-      } catch (_) {
-        this.noteReview.error = 'Posting failed — you can retry, or copy the message to post manually.';
-      } finally {
-        this.noteReview.posting = false;
-      }
-    },
     async postToNostr() {
+      if (this.posting || this.posted) return;
       this.posting = true;
+      this.postError = '';
       
       try {
         // Ensure signing is ready
@@ -605,7 +546,7 @@ https://plebsvszombies.cc`;
         const event = {
           kind: 1, // Note
           created_at: Math.floor(Date.now() / 1000),
-          tags: await this.noteTags(),
+          tags: this.noteTags,
           content: this.shareMessage
         };
 
@@ -624,6 +565,7 @@ https://plebsvszombies.cc`;
         
         if (publishResults.successful > 0) {
           this.posted = true;
+          this.postedRelayCount = publishResults.successful;
           // Build an nevent (id + author + relay hints) so the note can be
           // opened in any client. Prefer the relays that actually accepted it
           // (available post publish-reliability fix); fall back to the
@@ -647,7 +589,6 @@ https://plebsvszombies.cc`;
               this.postedNevent = null;
             }
           }
-          this.showStatusModal('Success!', `🎉 Posted successfully to ${publishResults.successful} relays! Your zombie hunting victory is now public!`, 'success');
         } else {
           throw new Error('Failed to publish to any relays');
         }
@@ -662,7 +603,7 @@ https://plebsvszombies.cc`;
           errorMessage = 'Posting timed out. Please try again or copy the message to post manually.';
         }
         
-        this.showStatusModal('Error', errorMessage, 'error');
+        this.postError = errorMessage;
       } finally {
         this.posting = false;
       }
@@ -688,7 +629,7 @@ https://plebsvszombies.cc`;
           this.copied = true;
           setTimeout(() => { this.copied = false; }, 3000);
         } catch (e) {
-          this.showStatusModal('Error', 'Unable to copy to clipboard. Please copy the message manually.', 'error');
+          this.postError = 'Unable to copy to clipboard. Please copy the message manually.';
         }
         document.body.removeChild(textArea);
       }
@@ -707,7 +648,7 @@ https://plebsvszombies.cc`;
         try {
           document.execCommand('copy');
         } catch (e) {
-          this.showStatusModal('Error', 'Unable to copy the event ID. Please copy it manually.', 'error');
+          this.postError = 'Unable to copy the event ID. Please copy it manually.';
         }
         document.body.removeChild(textArea);
       }
@@ -758,17 +699,6 @@ https://plebsvszombies.cc`;
       
       // Use jumble.social consistently
       window.open(`https://jumble.social/users/${creatorNpub}`, '_blank');
-    },
-
-    showStatusModal(title, message, type = 'info') {
-      this.statusModal.title = title;
-      this.statusModal.message = message;
-      this.statusModal.type = type;
-      this.statusModal.show = true;
-    },
-
-    closeStatusModal() {
-      this.statusModal.show = false;
     }
   },
   emits: ['close']

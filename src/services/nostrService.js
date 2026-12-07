@@ -11,6 +11,7 @@ import * as vertexRelayService from "./vertexRelayService.js";
 import zombieClassificationSettings from "./settings/zombieClassificationSettings.js";
 import { provesAlive } from "./activityEvidence.js";
 import { markDeliberateEdit } from "../lib/lazarus/deliberate.js";
+import { readLazarusCurrent } from "../lib/lazarus/relays.js";
 
 // Liveness detection: any event a user signs proves their key is still in use.
 // A lurker who only reacts, zaps, or edits their mute list is alive, not a
@@ -79,6 +80,8 @@ const DEEP_SCAN_RELAYS = [
   "wss://atlas.nostr.land",
   "wss://relay.ditto.pub",
   "wss://relay.nostr.net",
+  "wss://relay.snort.social",
+  "wss://nostr.bitcoiner.social",
 ];
 
 function isRelayConnected(relay) {
@@ -117,8 +120,10 @@ class NostrService {
 
     // NIP-65 relay lists
     this.userRelayList = null; // User's own relay preferences
+    this.userRelayListPubkey = null; // Pubkey owning userRelayList
     this.followsRelayLists = new Map(); // Map of pubkey -> relay list
     this.followListConflict = null; // Split-brain detection from the last getFollowList()
+    this.lastFollowListEvent = null; // Last observed/published kind:3 summary for pre-publish guard
 
     // Cross-scan last-seen cache (liveness-positive only — see
     // getProfilesActivity's prefilter). Loaded lazily per scan so a
@@ -924,7 +929,7 @@ class NostrService {
         );
 
         const events = await Promise.race([
-          this.ndk.fetchEvents(profileFilter),
+          this.ndk.fetchEvents(profileFilter, {}, this.relaySetFor()),
           timeoutPromise,
         ]);
 
@@ -1155,33 +1160,115 @@ class NostrService {
     return profileMap;
   }
 
-  async getFollowList() {
+  countValidFollowPubkeys(event) {
+    if (!event || !Array.isArray(event.tags)) return 0;
+    const valid = new Set();
+    for (const tag of event.tags) {
+      if (tag[0] !== "p" || !tag[1] || typeof tag[1] !== "string") continue;
+      if (tag[1].length === 64 && /^[0-9a-fA-F]+$/.test(tag[1])) {
+        valid.add(tag[1]);
+      }
+    }
+    return valid.size;
+  }
+
+  /**
+   * Ensure the active account's NIP-65 relay list is loaded (including after
+   * restored sessions, NIP-46 reconnects, or in-session account switches).
+   */
+  async ensureUserRelayList() {
+    if (!this.pubkey) return null;
+    if (this.userRelayList && this.userRelayListPubkey === this.pubkey) {
+      return this.userRelayList;
+    }
+    try {
+      return await this.fetchUserRelayList();
+    } catch (error) {
+      console.warn("⚠️ Failed to load user relay list:", error.message);
+      return null;
+    }
+  }
+
+  /**
+   * Fetch kind:3 follow list events from both NDK's default relays and the
+   * user's NIP-65 write relays so a stale default relay cannot hide a newer
+   * follow list living on the user's write relays.
+   */
+  async fetchCurrentFollowListEvents() {
     if (!this.pubkey) {
       throw new Error("Public key not set");
     }
 
     await this.initialize();
+    await this.ensureUserRelayList();
 
-    // Get the most recent kind 3 (contacts) event with a longer timeout
+    const writeRelays =
+      this.userRelayList &&
+      (!this.userRelayListPubkey || this.userRelayListPubkey === this.pubkey)
+        ? this.getWriteRelays(this.userRelayList)
+        : [];
+
     const followListFilter = {
       kinds: [3],
       authors: [this.pubkey],
       limit: 5, // Get a few recent events to ensure we have the latest
     };
 
-    console.log("Fetching follow list...");
-    const events = await this.ndk.fetchEvents(
-      followListFilter,
-      {},
-      this.relaySetFor(),
-    );
+    const [ndkResult, writeAnswers] = await Promise.all([
+      this.ndk
+        .fetchEvents(followListFilter, {}, this.relaySetFor())
+        .catch((error) => {
+          console.warn("⚠️ NDK kind:3 fetch failed:", error.message);
+          return new Set();
+        }),
+      writeRelays.length > 0
+        ? readLazarusCurrent(3, this.pubkey, writeRelays).catch((error) => {
+            console.warn("⚠️ Write-relay kind:3 fetch failed:", error.message);
+            return [];
+          })
+        : Promise.resolve([]),
+    ]);
 
+    const byId = new Map();
+    for (const event of Array.from(ndkResult || [])) {
+      if (event && event.id && (!event.pubkey || event.pubkey === this.pubkey)) {
+        byId.set(event.id, event);
+      }
+    }
+    for (const answer of writeAnswers) {
+      for (const event of answer.events || []) {
+        if (event && event.id && event.pubkey === this.pubkey) {
+          byId.set(event.id, event);
+        }
+      }
+    }
+
+    const events = Array.from(byId.values());
+    const writeRelaysAnswered = writeAnswers.filter((a) => a.answered).length;
     const mostRecentEvent = this.newestWithOwnCopy(3, events);
+
+    return {
+      events,
+      mostRecentEvent,
+      writeRelays,
+      writeRelaysAnswered,
+      writeAnswers,
+    };
+  }
+
+  async getFollowList() {
+    if (!this.pubkey) {
+      throw new Error("Public key not set");
+    }
+
+    console.log("Fetching follow list...");
+    const { events: eventArray, mostRecentEvent } =
+      await this.fetchCurrentFollowListEvents();
+
     if (!mostRecentEvent) {
       console.log("No follow list events found");
       return [];
     }
-    const eventArray = Array.from(events || []);
 
     // Detect split-brain: when several distinct follow-list versions exist
     // across relays, a client holding a stale copy can republish it and
@@ -1265,6 +1352,13 @@ class NostrService {
         `⚠️ Filtered out ${filteredCount} invalid/duplicate entries from follow list`,
       );
     }
+
+    this.lastFollowListEvent = {
+      pubkey: this.pubkey,
+      id: mostRecentEvent.id,
+      created_at: mostRecentEvent.created_at,
+      followCount: validFollowList.length,
+    };
 
     console.log(`Valid follow list contains ${validFollowList.length} follows`);
     return validFollowList;
@@ -1366,30 +1460,191 @@ class NostrService {
 
     const base = { authors: [pubkey], limit: Math.max(limit, 10) };
 
-    const anyKind = await run(base);
-    if (provesAlive(anyKind)) return anyKind;
-
-    // Unless that proves liveness, also ask with explicit kinds and merge:
-    // some relays mishandle or reject kind-less filters, and older events
-    // from the others must not hide what only those relays hold.
-    const kinded = await run({ ...base, kinds: LIVENESS_KINDS });
+    // Ask for every kind and, concurrently, with the explicit kind list, then
+    // merge: relays like purplepag.es reject kind-less filters, so older events
+    // elsewhere must not hide what only they hold (and Zombie Check's 60-day
+    // alive band is stricter than the 120-day hunt cutoff). Running both at
+    // once costs no extra latency over running one.
+    const [anyKind, kinded] = await Promise.all([
+      run(base),
+      run({ ...base, kinds: LIVENESS_KINDS }),
+    ]);
     return mergeNewest(anyKind, kinded, limit);
+  }
+
+  /**
+   * Query a set of relays independently via SimplePool for a single user's
+   * liveness events. Each relay gets its own timeout and runs both a kind-less
+   * filter (catches every signed kind) and an explicit LIVENESS_KINDS filter
+   * (catches relays like purplepag.es that reject kind-less filters) in
+   * parallel.
+   *
+   * Unlike NDK's subscribe(), which fires EOSE 0-500ms after the fastest half
+   * of already-connected relays respond and drops slower or still-connecting
+   * relays, every relay here gets a full independent window unless activity
+   * inside `aliveDays` has already settled the verdict.
+   */
+  async scanRelaysForLiveness(relayUrls, pubkey, limit = 10, options = {}) {
+    const {
+      timeoutMs = 5000,
+      aliveDays = ZOMBIE_CHECK_ALIVE_DAYS,
+      onRelayProgress = null,
+      pool = null,
+    } = options;
+
+    const urls = [];
+    const seenKeys = new Set();
+    for (const raw of relayUrls || []) {
+      const key = relayKey(raw);
+      if (key && /^wss?:\/\//.test(key) && !seenKeys.has(key)) {
+        seenKeys.add(key);
+        urls.push(raw.trim());
+      }
+    }
+    if (urls.length === 0) {
+      return { events: [], reachable: false, answeredRelays: 0 };
+    }
+
+    const ownedPool = !pool;
+    const activePool = pool || new SimplePool();
+    const byId = new Map();
+    let answered = 0;
+    let reachableCount = 0;
+    let settledEarly = false;
+    let resolveEarly;
+    const early = new Promise((resolve) => {
+      resolveEarly = resolve;
+    });
+
+    const queryLimit = Math.max(limit, 10);
+    const anyKindFilter = { authors: [pubkey], limit: queryLimit };
+    const kindedFilter = {
+      authors: [pubkey],
+      kinds: LIVENESS_KINDS,
+      limit: queryLimit,
+    };
+
+    const currentEvents = () =>
+      Array.from(byId.values())
+        .sort((a, b) => b.created_at - a.created_at)
+        .slice(0, limit);
+
+    const isSettledAlive = () => {
+      if (aliveDays == null || byId.size === 0) return false;
+      let newest = 0;
+      for (const e of byId.values()) {
+        if (e.created_at > newest) newest = e.created_at;
+      }
+      const days = Math.floor((Date.now() / 1000 - newest) / 86400);
+      return days < aliveDays;
+    };
+
+    const queryOne = (url, filter) =>
+      new Promise((resolve) => {
+        const events = [];
+        let gotEose = false;
+        let settled = false;
+        let closer = null;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve({ ok: gotEose || events.length > 0, events });
+        };
+        const timer = setTimeout(() => {
+          try {
+            closer?.close("timeout");
+          } catch (_) {}
+          done();
+        }, timeoutMs + 500);
+
+        try {
+          closer = activePool.subscribe([url], filter, {
+            maxWait: timeoutMs,
+            onevent(event) {
+              events.push(event);
+            },
+            oneose() {
+              gotEose = true;
+              try {
+                closer?.close("eose");
+              } catch (_) {}
+              done();
+            },
+            onclose() {
+              done();
+            },
+          });
+        } catch (_) {
+          done();
+        }
+      });
+
+    try {
+      const all = Promise.all(
+        urls.map(async (url) => {
+          const [r1, r2] = await Promise.all([
+            queryOne(url, anyKindFilter),
+            queryOne(url, kindedFilter),
+          ]);
+          if (r1.ok || r2.ok) reachableCount++;
+          for (const e of [...r1.events, ...r2.events]) {
+            if (e?.id && !byId.has(e.id)) {
+              byId.set(e.id, {
+                id: e.id,
+                created_at: e.created_at,
+                content: e.content,
+                kind: e.kind,
+              });
+            }
+          }
+          answered++;
+          if (onRelayProgress) {
+            onRelayProgress({
+              answered,
+              total: urls.length,
+              latest: url.replace(/\/+$/, ""),
+              events: currentEvents(),
+            });
+          }
+          if (!settledEarly && isSettledAlive()) {
+            settledEarly = true;
+            resolveEarly();
+          }
+        }),
+      );
+
+      await Promise.race([all, early]);
+    } finally {
+      if (ownedPool) {
+        try {
+          activePool.close(urls);
+        } catch (_) {}
+      }
+    }
+
+    return {
+      events: currentEvents(),
+      reachable: reachableCount > 0 || byId.size > 0,
+      answeredRelays: reachableCount,
+    };
   }
 
   /**
    * Deep single-user activity lookup, used by the Zombie Check.
    *
-   * Unlike a bulk scan we can afford to be thorough for one pubkey: we resolve
-   * the subject's own NIP-65 relay list and query it alongside the defaults, so
-   * someone who only publishes to their own or a niche relay isn't reported as
-   * a zombie just because our six default relays never saw them.
+   * Unlike a bulk scan we can afford to be thorough for one pubkey: we query
+   * each relay independently (avoiding NDK's early-EOSE cutoff on slower
+   * relays), resolve the subject's own NIP-65 relay list (plus any nprofile
+   * relay hints), and escalate to high-retention relays whenever the verdict
+   * isn't already settled inside the 60-day alive band.
    *
    * @returns {Promise<{events: Array, relaysQueried: string[], reachable: boolean}>}
    *   `reachable: false` means no relay answered — the caller must surface an
    *   error rather than treat the silence as proof of death.
    */
-  async getProfileActivityDeep(pubkey, limit = 10, onProgress = null) {
-    await this.initialize();
+  async getProfileActivityDeep(pubkey, limit = 10, onProgress = null, options = {}) {
+    const { relayHints = [] } = options || {};
 
     const report = (stage) => {
       if (typeof onProgress === "function") onProgress(stage);
@@ -1397,6 +1652,18 @@ class NostrService {
 
     const results = [];
     let reachable = false;
+    const queriedRelays = [];
+    const queriedKeys = new Set();
+    const recordQueried = (urls) => {
+      for (const u of urls || []) {
+        const k = relayKey(u);
+        if (k && !queriedKeys.has(k)) {
+          queriedKeys.add(k);
+          queriedRelays.push(u.trim());
+        }
+      }
+    };
+
     const newestDays = () => {
       if (results.length === 0) return null;
       const newest = Math.max(...results.map((e) => e.created_at));
@@ -1432,112 +1699,131 @@ class NostrService {
         );
       };
 
-    // Pass 1: default relays. The subject's relay list rides along in parallel
-    // so we never wait on it serially.
-    report(`Searching ${this.relays.length} default relays…`);
-    const [defaultEvents, relayList] = await Promise.all([
-      this.fetchLivenessEvents(pubkey, limit, {
-        onRelayProgress: relayProgress("default relays"),
-      }).catch((error) => {
-        console.warn("⚠️ Default-relay activity lookup failed:", error.message);
-        return [];
-      }),
-      this.fetchRelayList(pubkey).catch((error) => {
-        console.warn("⚠️ Could not resolve NIP-65 relays:", error.message);
-        return null;
-      }),
-    ]);
+    const pool = new SimplePool();
 
-    results.push(...defaultEvents);
-    reachable = this.getConnectedRelayCount() > 0;
-
-    let extraRelays = [];
-    if (relayList) {
-      const advertised = [
-        ...new Set([
-          ...this.getWriteRelays(relayList),
-          ...this.getReadRelays(relayList),
-        ]),
-      ];
-      extraRelays = advertised.filter((url) => !this.relays.includes(url));
-    }
-
-    // Escalate to their own relays only when the verdict could still change.
-    // Activity already inside the "alive" band can't be improved on, so don't
-    // spend another several seconds connecting to more relays.
-    const days = newestDays();
-    const verdictSettled = days !== null && days < ZOMBIE_CHECK_ALIVE_DAYS;
-
-    // Scan a throwaway read-only NDK pool over specific relays. No signer:
-    // this is a read-only lookup that must work for logged-out visitors on
-    // the homepage without ever prompting to sign. Outbox model off: we
-    // asked for these relays specifically, and it would otherwise re-target
-    // the query and open a second pool. Disconnects every socket when done —
-    // NDKPool has no close() in 2.x, and leaking them left every socket of
-    // the throwaway pool open, reconnecting for the life of the tab.
-    const scanSpecificRelays = async (relayUrls, label, timeoutMs = 6000) => {
-      report(`Checking ${relayUrls.length} ${label}…`);
-      let ndk = null;
-      try {
-        ndk = new NDK({
-          explicitRelayUrls: relayUrls,
-          enableOutboxModel: false,
-        });
-        await ndk.connect(3000);
-        return await this.fetchLivenessEvents(pubkey, limit, {
-          ndk,
-          timeoutMs,
-          onRelayProgress: relayProgress(label),
-        });
-      } catch (error) {
-        console.warn(`⚠️ ${label} activity lookup failed:`, error.message);
-        return [];
-      } finally {
-        try {
-          for (const relay of ndk?.pool?.relays?.values() || []) {
-            relay.disconnect();
-          }
-        } catch (_) {}
-      }
+    const fetchNip65FromPool = async (urls) => {
+      const events = [];
+      await Promise.all(
+        urls.map(async (url) => {
+          try {
+            const evs = await Promise.race([
+              pool.querySync([url], { kinds: [10002], authors: [pubkey], limit: 5 }, { maxWait: 5000 }),
+              new Promise((resolve) => setTimeout(() => resolve([]), 5500)),
+            ]);
+            if (Array.isArray(evs)) events.push(...evs);
+          } catch (_) {}
+        }),
+      );
+      if (!events.length) return null;
+      events.sort((a, b) => b.created_at - a.created_at);
+      return this.parseRelayList(events[0]);
     };
 
-    if (verdictSettled) {
-      report(`Active ${days} days ago — no further relays needed.`);
-    } else {
-      if (extraRelays.length > 0) {
-        console.log(
-          `📡 Also scanning ${extraRelays.length} relay(s) advertised by ${pubkey.substring(0, 8)}...`,
-        );
-        const events = await scanSpecificRelays(
-          extraRelays,
-          `${pubkey.substring(0, 8)}…'s own relays`,
-        );
-        if (events.length > 0) {
-          results.push(...events);
-          reachable = true;
-        }
+    try {
+      // Pass 1: default relays. The subject's NIP-65 relay list rides along in
+      // parallel over the same SimplePool so slower relays are never cut off.
+      recordQueried(this.relays);
+      report(`Searching ${this.relays.length} default relays…`);
+      const [defaultScan, relayList] = await Promise.all([
+        this.scanRelaysForLiveness(this.relays, pubkey, limit, {
+          pool,
+          timeoutMs: 5000,
+          aliveDays: ZOMBIE_CHECK_ALIVE_DAYS,
+          onRelayProgress: relayProgress("default relays"),
+        }).catch((error) => {
+          console.warn("⚠️ Default-relay activity lookup failed:", error.message);
+          return { events: [], reachable: false, answeredRelays: 0 };
+        }),
+        fetchNip65FromPool(this.relays).catch((error) => {
+          console.warn("⚠️ Could not resolve NIP-65 relays:", error.message);
+          return null;
+        }),
+      ]);
+
+      results.push(...defaultScan.events);
+      reachable = defaultScan.reachable;
+
+      // Prioritize nprofile relay hints and NIP-65 write/both relays ahead of
+      // read-only relays, deduped with URL normalization against defaults.
+      const candidateExtra = [];
+      for (const hint of relayHints || []) candidateExtra.push(hint);
+      if (relayList) {
+        for (const u of this.getWriteRelays(relayList)) candidateExtra.push(u);
+        for (const u of this.getReadRelays(relayList)) candidateExtra.push(u);
+      }
+      const extraRelays = [];
+      const extraKeys = new Set();
+      for (const raw of candidateExtra) {
+        const k = relayKey(raw);
+        if (!k || !/^wss?:\/\//.test(k)) continue;
+        if (queriedKeys.has(k) || extraKeys.has(k)) continue;
+        extraKeys.add(k);
+        extraRelays.push(raw.trim());
+        if (extraRelays.length >= 10) break;
       }
 
-      // High-retention relays, only when the verdict could still change:
-      // they keep events long after the defaults pruned them, so a
-      // years-dead-looking account may have recent activity there.
-      const daysNow = newestDays();
-      if (daysNow === null || daysNow >= ZOMBIE_CHECK_ALIVE_DAYS) {
-        const deepRelays = DEEP_SCAN_RELAYS.filter(
-          (url) => !this.relays.includes(url) && !extraRelays.includes(url),
-        );
-        if (deepRelays.length > 0) {
-          console.log(`📡 Scanning ${deepRelays.length} high-retention relay(s)...`);
-          const events = await scanSpecificRelays(deepRelays, "high-retention relays");
-          if (events.length > 0) {
-            results.push(...events);
-            reachable = true;
+      // Escalate to their own relays only when the verdict could still change.
+      // Activity already inside the "alive" band can't be improved on, so don't
+      // spend another several seconds connecting to more relays.
+      const days = newestDays();
+      const verdictSettled = days !== null && days < ZOMBIE_CHECK_ALIVE_DAYS;
+
+      if (verdictSettled) {
+        report(`Active ${days} days ago — no further relays needed.`);
+      } else {
+        if (extraRelays.length > 0) {
+          recordQueried(extraRelays);
+          console.log(
+            `📡 Also scanning ${extraRelays.length} relay(s) advertised by ${pubkey.substring(0, 8)}...`,
+          );
+          const ownLabel = `${pubkey.substring(0, 8)}…'s own relays`;
+          report(`Checking ${extraRelays.length} ${ownLabel}…`);
+          const ownScan = await this.scanRelaysForLiveness(extraRelays, pubkey, limit, {
+            pool,
+            timeoutMs: 5000,
+            aliveDays: ZOMBIE_CHECK_ALIVE_DAYS,
+            onRelayProgress: relayProgress(ownLabel),
+          }).catch((error) => {
+            console.warn(`⚠️ ${ownLabel} activity lookup failed:`, error.message);
+            return { events: [], reachable: false, answeredRelays: 0 };
+          });
+          if (ownScan.events.length > 0) results.push(...ownScan.events);
+          if (ownScan.reachable) reachable = true;
+        }
+
+        // High-retention relays, only when the verdict could still change:
+        // they keep events long after the defaults pruned them, so a
+        // years-dead-looking account may have recent activity there.
+        const daysNow = newestDays();
+        if (daysNow === null || daysNow >= ZOMBIE_CHECK_ALIVE_DAYS) {
+          const deepRelays = DEEP_SCAN_RELAYS.filter(
+            (url) => !queriedKeys.has(relayKey(url)),
+          );
+          if (deepRelays.length > 0) {
+            recordQueried(deepRelays);
+            console.log(`📡 Scanning ${deepRelays.length} high-retention relay(s)...`);
+            report(`Checking ${deepRelays.length} high-retention relays…`);
+            const deepScan = await this.scanRelaysForLiveness(deepRelays, pubkey, limit, {
+              pool,
+              timeoutMs: 5000,
+              aliveDays: ZOMBIE_CHECK_ALIVE_DAYS,
+              onRelayProgress: relayProgress("high-retention relays"),
+            }).catch((error) => {
+              console.warn("⚠️ High-retention relay lookup failed:", error.message);
+              return { events: [], reachable: false, answeredRelays: 0 };
+            });
+            if (deepScan.events.length > 0) results.push(...deepScan.events);
+            if (deepScan.reachable) reachable = true;
           }
         }
       }
+    } finally {
+      try {
+        pool.close(queriedRelays);
+      } catch (_) {}
     }
 
-    // Merge both passes, de-duplicated, newest first.
+    // Merge all passes, de-duplicated, newest first.
     const byId = new Map();
     for (const event of results) {
       if (!byId.has(event.id)) byId.set(event.id, event);
@@ -1548,7 +1834,7 @@ class NostrService {
 
     return {
       events: merged,
-      relaysQueried: [...this.relays, ...extraRelays],
+      relaysQueried: queriedRelays,
       reachable: reachable || merged.length > 0,
     };
   }
@@ -1605,6 +1891,14 @@ class NostrService {
       (event.created_at === known.created_at && event.id < known.id)
     ) {
       this.ownEvents.set(event.kind, event);
+      if (event.kind === 3) {
+        this.lastFollowListEvent = {
+          pubkey: event.pubkey,
+          id: event.id,
+          created_at: event.created_at,
+          followCount: this.countValidFollowPubkeys(event),
+        };
+      }
     }
   }
 
@@ -2074,9 +2368,46 @@ class NostrService {
           retryResults.set(pubkey, currentEvents);
         }
 
-        if (events.size > 0) {
+        // If default pool relays still didn't prove liveness, check healthy
+        // extra deep-scan relays independently via SimplePool (avoids NDK's
+        // early-EOSE cutoff on newly-connecting relays and leaves the pool clean).
+        if (
+          !provesAlive(retryResults.get(pubkey) || []) &&
+          this.ndk?.pool?.relays?.size > 0
+        ) {
+          const poolKeys = new Set([
+            ...this.relays.map(relayKey),
+            ...Array.from(this.ndk.pool.relays.keys()).map(relayKey),
+          ]);
+          const deepRelays = DEEP_SCAN_RELAYS.filter(
+            (url) => !poolKeys.has(relayKey(url)),
+          );
+          if (deepRelays.length > 0) {
+            const deepScan = await this.scanRelaysForLiveness(
+              deepRelays,
+              pubkey,
+              10,
+              { timeoutMs: 6000 },
+            );
+            if (deepScan.events.length > 0) {
+              const merged = mergeNewest(
+                retryResults.get(pubkey) || [],
+                deepScan.events.map((e) => ({
+                  id: e.id,
+                  created_at: e.created_at,
+                  content: e.content,
+                  kind: e.kind,
+                })),
+                50,
+              );
+              retryResults.set(pubkey, merged);
+            }
+          }
+        }
+
+        if ((retryResults.get(pubkey) || []).length > 0) {
           console.log(
-            `🎉 RETRY SUCCESS: Found ${events.size} events for ${pubkey.substring(0, 8)}... using individual search`,
+            `🎉 RETRY SUCCESS: Found ${retryResults.get(pubkey).length} events for ${pubkey.substring(0, 8)}... using individual search`,
           );
         }
       } catch (error) {
@@ -2164,7 +2495,7 @@ class NostrService {
     return retryResults;
   }
 
-  async createUnfollowEvent(pubkeysToRemove) {
+  async createUnfollowEvent(pubkeysToRemove, options = {}) {
     if (!this.pubkey) {
       throw new Error("Public key not set");
     }
@@ -2180,28 +2511,32 @@ class NostrService {
       throw new Error("No pubkeys to remove");
     }
 
-    // Get the complete current contacts event (not just the pubkeys)
-    await this.initialize();
+    // Fetch the complete current contacts event from BOTH default relays and
+    // the user's NIP-65 write relays so a stale default relay cannot hand the
+    // purge an older list (and ensure userRelayList is loaded for publishing).
+    const {
+      events: eventArray,
+      mostRecentEvent,
+      writeRelays,
+      writeRelaysAnswered,
+    } = await this.fetchCurrentFollowListEvents();
 
-    const followListFilter = {
-      kinds: [3],
-      authors: [this.pubkey],
-      limit: 5,
-    };
-
-    const events = await this.ndk.fetchEvents(
-      followListFilter,
-      {},
-      this.relaySetFor(),
-    );
-
-    // The newest version found, or this session's own copy if that is newer:
-    // a stale relay must not hand the purge a list it has since replaced.
-    const mostRecentEvent = this.newestWithOwnCopy(3, events);
     if (!mostRecentEvent) {
       throw new Error("No follow list events found");
     }
-    const eventArray = Array.from(events || []);
+
+    // Confirm at least one declared NIP-65 write relay answered before signing
+    // a new kind:3: otherwise a stale default relay could feed us an older list
+    // and republishing would overwrite purges made on other relays/sessions.
+    if (
+      !options.skipWriteRelayCheck &&
+      writeRelays.length > 0 &&
+      writeRelaysAnswered === 0
+    ) {
+      throw new Error(
+        "Could not confirm your current follow list on any of your write relays. Refusing to publish kind:3 to avoid overwriting your follows with a stale list. Check your relay connections and try again.",
+      );
+    }
 
     console.log(
       `Found ${eventArray.length} follow list events, using most recent from ${new Date(mostRecentEvent.created_at * 1000)}`,
@@ -2228,6 +2563,50 @@ class NostrService {
     console.log(
       `Filtered user follows: ${userFollowTags.length} -> ${newUserFollowTags.length} (removed ${userFollowTags.length - newUserFollowTags.length})`,
     );
+
+    // Guard against republishing a stale or unexpectedly drifted kind:3.
+    if (!options.force) {
+      const known =
+        this.lastFollowListEvent &&
+        this.lastFollowListEvent.pubkey === this.pubkey
+          ? this.lastFollowListEvent
+          : null;
+      const expectedCount =
+        typeof options.expectedFollowCount === "number"
+          ? options.expectedFollowCount
+          : known?.followCount;
+      const fetchedValidCount = this.countValidFollowPubkeys(mostRecentEvent);
+      const newValidCount = this.countValidFollowPubkeys({
+        tags: newUserFollowTags,
+      });
+
+      if (known && mostRecentEvent.id !== known.id) {
+        if (mostRecentEvent.created_at < known.created_at) {
+          throw new Error(
+            `Relays returned an older follow list (${fetchedValidCount} follows) than the one you scanned (${known.followCount} follows). Refusing to publish kind:3 to avoid restoring previously unfollowed accounts. Please refresh and try again.`,
+          );
+        }
+      }
+
+      if (
+        typeof expectedCount === "number" &&
+        expectedCount > 0 &&
+        (!known || mostRecentEvent.id !== known.id)
+      ) {
+        if (newValidCount > expectedCount) {
+          throw new Error(
+            `Follow list mismatch detected before publishing: relays returned ${fetchedValidCount} follows (expected ~${expectedCount}), so unfollowing would increase your count to ${newValidCount}. Refusing to publish kind:3 — please re-scan or check Recovery first.`,
+          );
+        }
+
+        const drift = Math.abs(fetchedValidCount - expectedCount);
+        if (drift >= 25 || drift / expectedCount >= 0.1) {
+          throw new Error(
+            `Your live follow list changed significantly since you scanned (${expectedCount} → ${fetchedValidCount} follows). Refusing to publish kind:3 without a fresh scan — please re-scan or check Recovery first.`,
+          );
+        }
+      }
+    }
 
     // Combine the preserved non-user tags with the filtered user follow tags
     const tags = [...nonUserTags, ...newUserFollowTags];
@@ -2324,7 +2703,11 @@ class NostrService {
 
     // Log signing method being used
     console.log("🔌 Using signing method:", this.signingMethod);
-    if (this.signingMethod === "nip07" && window.nostr) {
+    if (
+      this.signingMethod === "nip07" &&
+      typeof window !== "undefined" &&
+      window.nostr
+    ) {
       const extensionType = window.nostr.constructor?.name || "unknown";
       console.log("🔌 Extension type:", extensionType);
     }
@@ -2336,16 +2719,28 @@ class NostrService {
 
       console.log("✅ Event signed successfully:", signedEvent.id);
 
-      // Publish to relays using simple WebSocket connections
+      // Publish to relays (NIP-65 write relays + default relays)
       const publishResults = await this.publishEventToRelays(signedEvent);
 
       console.log(
-        `✅ Event published to ${publishResults.successful}/${this.getPublishRelays().length} relays`,
+        `✅ Event published to ${publishResults.successful}/${publishResults.total} relays`,
       );
 
       if (publishResults.successful === 0) {
         throw new Error(
           "Failed to publish to any relays. Please check your internet connection.",
+        );
+      }
+
+      const normalizedWriteSet = new Set(
+        writeRelays.map((u) => this.normalizeRelayUrl(u).toLowerCase()),
+      );
+      const writeRelaysAccepted = (publishResults.accepted || []).filter((u) =>
+        normalizedWriteSet.has(this.normalizeRelayUrl(u).toLowerCase()),
+      ).length;
+      if (writeRelays.length > 0 && writeRelaysAccepted === 0) {
+        console.warn(
+          `⚠️ None of your ${writeRelays.length} NIP-65 write relay(s) accepted the kind:3 update (accepted by ${publishResults.successful} other relay(s)). Other clients reading your write relays may still see an older list.`,
         );
       }
 
@@ -2359,6 +2754,8 @@ class NostrService {
         removedCount: pubkeysToRemove.length,
         newFollowCount: newUserFollowTags.length,
         publishedToRelays: publishResults.successful,
+        writeRelaysAccepted,
+        writeRelaysTotal: writeRelays.length,
       };
     } catch (signingError) {
       console.error("❌ Signing failed:", signingError);
@@ -2422,6 +2819,9 @@ class NostrService {
   }
 
   async publishEventToRelays(signedEvent, relays = null) {
+    if (!relays && this.pubkey) {
+      await this.ensureUserRelayList();
+    }
     const relaysToUse = relays || this.getPublishRelays();
 
     if (!relaysToUse || relaysToUse.length === 0) {
@@ -2558,7 +2958,10 @@ class NostrService {
     this.follows.clear();
     this.ownEvents.clear();
     this.userRelayList = null;
+    this.userRelayListPubkey = null;
     this.followsRelayLists.clear();
+    this.followListConflict = null;
+    this.lastFollowListEvent = null;
 
     // Clear NIP-07 specific state
     this.extensionConnected = false;
@@ -2647,6 +3050,9 @@ class NostrService {
                 // Initialize NDK connection
                 await this.initialize();
 
+                // Load user's NIP-65 relay list so purges & reads include their write relays
+                await this.ensureUserRelayList();
+
                 console.log("✅ NIP-07 session restored successfully");
 
                 // Trigger relay sync (non-blocking, delayed to allow initialization)
@@ -2712,6 +3118,9 @@ class NostrService {
 
         // Initialize NDK with NIP-46 signer
         await this.initialize();
+
+        // Load user's NIP-65 relay list so purges & reads include their write relays
+        await this.ensureUserRelayList();
 
         console.log("✅ NIP-46 session restored successfully");
 
@@ -3046,11 +3455,15 @@ class NostrService {
 
       // Use fetchEvents approach directly (same as follow lists) - faster and more reliable
       try {
-        const events = await this.ndk.fetchEvents({
-          kinds: [10002],
-          authors: [pubkey],
-          limit: 1,
-        });
+        const events = await this.ndk.fetchEvents(
+          {
+            kinds: [10002],
+            authors: [pubkey],
+            limit: 1,
+          },
+          {},
+          this.relaySetFor(),
+        );
 
         if (events && events.size > 0) {
           const eventArray = Array.from(events).sort(
@@ -3227,8 +3640,12 @@ class NostrService {
       return null;
     }
 
-    const relayList = await this.fetchRelayList(this.pubkey);
-    this.userRelayList = relayList;
+    const targetPubkey = this.pubkey;
+    const relayList = await this.fetchRelayList(targetPubkey);
+    if (this.pubkey === targetPubkey) {
+      this.userRelayList = relayList;
+      this.userRelayListPubkey = targetPubkey;
+    }
     console.log("📋 fetchUserRelayList result:", !!relayList);
     return relayList;
   }
@@ -3489,18 +3906,22 @@ class NostrService {
           batch.map(async (pubkey) => {
             const relayList = this.followsRelayLists.get(pubkey);
             const writeRelays = this.getWriteRelays(relayList);
+            const targetRelays =
+              writeRelays.length > 0
+                ? writeRelays
+                : this.getReadRelays(relayList);
 
-            if (writeRelays.length > 0) {
+            if (targetRelays.length > 0) {
               try {
                 const events = await this.fetchUserActivitySingle(
                   pubkey,
-                  writeRelays,
+                  targetRelays,
                   5,
                 );
                 if (events.length > 0) {
                   retryResults.set(pubkey, events);
                   console.log(
-                    `🎯 SMART SUCCESS: ${pubkey.substring(0, 8)}... found on their ${writeRelays.length} preferred relays`,
+                    `🎯 SMART SUCCESS: ${pubkey.substring(0, 8)}... found on their ${targetRelays.length} preferred relays`,
                   );
                 }
               } catch (error) {
@@ -3966,63 +4387,17 @@ class NostrService {
     // profiles — whose write relays may be flaky or auth-gated — with a note
     // that landed nowhere widely readable. Unioning the defaults gives every
     // event a reliable home while still honoring the user's outbox.
-    const writeRelays = this.userRelayList
-      ? this.getWriteRelays(this.userRelayList)
-      : [];
+    const writeRelays =
+      this.userRelayList &&
+      (!this.userRelayListPubkey || this.userRelayListPubkey === this.pubkey)
+        ? this.getWriteRelays(this.userRelayList)
+        : [];
     const combined = dedupe([...writeRelays, ...this.relays]);
 
     console.log(
       `📡 Publishing to ${combined.length} relay(s): ${writeRelays.length} user write + ${this.relays.length} default (deduped)`,
     );
     return combined;
-  }
-
-  async restoreNip46Session() {
-    try {
-      const restored = await this.nip46Service.restoreConnection();
-      if (restored) {
-        // Get pubkey from restored connection
-        this.pubkey = await this.nip46Service.getPublicKey();
-
-        // Load user profile
-        await this.loadUserProfile();
-
-        // Initialize NDK with NIP-46 signer
-        await this.initialize();
-
-        console.log("✅ NIP-46 session restored successfully");
-
-        // Trigger relay sync (non-blocking, delayed to allow initialization)
-        setTimeout(() => {
-          console.log(
-            "🔄 Triggering automatic relay sync on NIP-46 session restore...",
-          );
-          syncManager
-            .syncAll()
-            .then((result) => {
-              if (result.success) {
-                console.log(
-                  `✅ Auto-sync complete: synced ${result.synced.length} services`,
-                );
-              } else {
-                console.warn(
-                  "⚠️ Auto-sync failed:",
-                  result.error || result.message,
-                );
-              }
-            })
-            .catch((error) => {
-              console.warn("⚠️ Auto-sync error:", error);
-            });
-        }, 1000); // Delay 1 second to allow full initialization
-
-        return true;
-      }
-    } catch (error) {
-      console.error("Failed to restore NIP-46 session:", error);
-    }
-
-    return false;
   }
 }
 

@@ -199,8 +199,17 @@
           <h4 class="text-lg font-semibold mb-3 flex items-center gap-2">
             📢 Share Scout Report
           </h4>
-          
-          <div class="bg-gray-700 p-3 rounded text-sm font-mono mb-3 whitespace-pre-wrap break-long-strings" v-html="formattedShareMessage"></div>
+
+          <div class="mb-3">
+            <NotePreview
+              :content="shareMessage"
+              :tags="scoutNoteTags"
+              :mention-names="noteMentionNames"
+              :author-name="noteReviewAuthorName"
+              :author-picture="noteReviewAuthorPicture"
+              card-class="bg-gray-900/80"
+            />
+          </div>
 
           <!-- "This is me!" toggle with prominent callout -->
           <div class="mb-4 p-3 bg-yellow-900/20 border border-yellow-600/30 rounded-lg">
@@ -222,15 +231,15 @@
             <!-- Post to Nostr button (only for authenticated users) -->
             <button 
               v-if="isLoggedIn"
-              @click="reviewNote"
+              @click="postToNostr"
               :disabled="posting || posted"
               :class="posted ? 'btn-success' : 'btn-primary'"
               class="flex-1 flex items-center justify-center gap-2"
             >
-              <span v-if="posting">⏳</span>
+              <span v-if="posting" class="spinner-sm inline-block"></span>
               <span v-else-if="posted">✅</span>
               <span v-else>📡</span>
-              {{ posting ? 'Posting...' : posted ? 'Posted!' : 'Post to Nostr' }}
+              {{ posting ? 'Publishing…' : posted ? 'Posted!' : 'Post to Nostr' }}
             </button>
             
             <!-- Copy button -->
@@ -248,7 +257,51 @@
             </button>
           </div>
 
+          <p v-if="isLoggedIn && !posted && !postError" class="mt-2 text-xs text-center text-gray-500">
+            Nothing posts until you click Post to Nostr
+          </p>
+          <p v-if="posted" class="mt-2 text-xs text-center text-green-400">
+            🎉 Posted to {{ postedRelayCount }} {{ postedRelayCount === 1 ? 'relay' : 'relays' }}! Your {{ isMyReport ? 'personal' : 'Scout' }} report has been shared!
+          </p>
           <p v-if="postError" class="mt-2 text-xs text-center text-red-400">{{ postError }}</p>
+
+          <!-- View the posted note on Nostr -->
+          <div v-if="posted && postedNevent" class="mt-3 pt-3 border-t border-gray-700">
+            <div class="text-xs text-gray-400 text-center mb-2">View your post on Nostr:</div>
+            <div class="flex flex-wrap items-center justify-center gap-4">
+              <a
+                v-for="client in nostrClients"
+                :key="client.name"
+                :href="client.url + postedNevent"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex flex-col items-center gap-1 text-gray-400 hover:text-white transition-colors"
+                :title="'Open in ' + client.name"
+              >
+                <img
+                  v-if="client.iconOk !== false"
+                  :src="client.icon"
+                  :alt="client.name"
+                  class="w-8 h-8 rounded object-contain"
+                  :class="client.iconBg"
+                  @error="client.iconOk = false"
+                />
+                <span
+                  v-else
+                  class="w-8 h-8 flex items-center justify-center rounded bg-purple-700 text-sm font-bold text-white"
+                >{{ client.name[0] }}</span>
+                <span class="text-[10px]">{{ client.name }}</span>
+              </a>
+              <button
+                @click="copyEventId"
+                class="flex flex-col items-center gap-1 text-gray-400 hover:text-white transition-colors"
+                :title="'Copy event ID'"
+              >
+                <span class="w-8 h-8 flex items-center justify-center rounded bg-gray-700 text-lg">{{ copiedEventId ? '✅' : '🔗' }}</span>
+                <span class="text-[10px]">{{ copiedEventId ? 'Copied' : 'Copy ID' }}</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- Export Controls -->
@@ -499,109 +552,6 @@
       </button>
     </div>
 
-    <!-- Post Success Modal -->
-    <Transition name="modal">
-    <div
-      v-if="showPostModal"
-      class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50"
-      @click.self="showPostModal = false"
-    >
-      <div class="modal-panel bg-gray-800 border border-gray-600 rounded-lg shadow-2xl max-w-md w-full mx-4">
-        <!-- Header -->
-        <div class="p-6 border-b border-gray-700">
-          <div class="flex items-center justify-between">
-            <h2 class="text-2xl font-bold text-purple-400 flex items-center gap-2">
-              📡 Scout Report Posted!
-            </h2>
-            <button
-              @click="showPostModal = false"
-              class="text-gray-400 hover:text-gray-200 text-2xl"
-            >
-              ×
-            </button>
-          </div>
-        </div>
-
-        <!-- Content -->
-        <div class="p-6 space-y-4">
-          <div class="text-center space-y-2">
-            <div class="text-4xl">🎯</div>
-            <h3 class="text-xl font-bold text-gray-100">
-              Successfully shared your Scout report!
-            </h3>
-            <p class="text-gray-400">
-              Your {{ isMyReport ? 'personal' : 'Scout' }} zombie analysis has been posted to Nostr
-            </p>
-          </div>
-
-          <div class="bg-gray-900 rounded-lg p-4">
-            <h4 class="text-lg font-semibold mb-3 text-gray-200">Report Summary:</h4>
-            <div class="space-y-2 text-sm">
-              <div class="flex justify-between items-center">
-                <span class="text-blue-300">Total Follows:</span>
-                <span class="font-bold text-lg">{{ scoutResults?.totalFollows || 0 }}</span>
-              </div>
-              <div class="flex justify-between items-center">
-                <span class="text-red-300">Zombies Found:</span>
-                <span class="font-bold text-lg">{{ scoutResults?.totalZombies || 0 }}</span>
-              </div>
-              <div class="flex justify-between items-center">
-                <span class="text-green-300">Zombie Score™:</span>
-                <span class="font-bold text-lg">{{ scoutResults?.zombieScore || 0 }}%</span>
-              </div>
-            </div>
-          </div>
-
-          <div v-if="posted && postedNevent" class="pt-3 border-t border-gray-700">
-            <div class="text-xs text-gray-400 text-center mb-2">View your post on Nostr:</div>
-            <div class="flex items-center justify-center gap-4">
-              <a
-                v-for="client in nostrClients"
-                :key="client.name"
-                :href="client.url + postedNevent"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="flex flex-col items-center gap-1 text-gray-400 hover:text-white transition-colors"
-                :title="'Open in ' + client.name"
-              >
-                <img
-                  v-if="client.iconOk !== false"
-                  :src="client.icon"
-                  :alt="client.name"
-                  class="w-8 h-8 rounded object-contain"
-                  :class="client.iconBg"
-                  @error="client.iconOk = false"
-                />
-                <span
-                  v-else
-                  class="w-8 h-8 flex items-center justify-center rounded bg-purple-700 text-sm font-bold text-white"
-                >{{ client.name[0] }}</span>
-                <span class="text-[10px]">{{ client.name }}</span>
-              </a>
-              <button
-                @click="copyEventId"
-                class="flex flex-col items-center gap-1 text-gray-400 hover:text-white transition-colors"
-                :title="'Copy event ID'"
-              >
-                <span class="w-8 h-8 flex items-center justify-center rounded bg-gray-700 text-lg">{{ copiedEventId ? '✅' : '🔗' }}</span>
-                <span class="text-[10px]">{{ copiedEventId ? 'Copied' : 'Copy ID' }}</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="flex justify-center">
-            <button 
-              @click="showPostModal = false" 
-              class="btn-primary px-6"
-            >
-              Awesome! 🎉
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-    </Transition>
-
     <!-- Follow Count Explanation Modal -->
     <Transition name="modal">
     <div
@@ -693,22 +643,6 @@
       </div>
     </div>
     </Transition>
-
-    <!-- Mutable-style review gate: the exact scout report, previewed before
-         it can be signed or published. -->
-    <NoteReviewModal
-      :show="noteReview.show"
-      :content="shareMessage"
-      :tags="noteReview.tags"
-      :mention-names="noteMentionNames"
-      :author-name="noteReviewAuthorName"
-      :author-picture="noteReviewAuthorPicture"
-      :posting="posting"
-      posting-label="Publishing…"
-      :error="noteReview.error || ''"
-      @back="noteReview.show = false"
-      @confirm="confirmNoteReview"
-    />
   </div>
 </template>
 
@@ -717,14 +651,14 @@ import scoutService from '../services/scoutService';
 import scanManager, { scanState, isScoutJobFor } from '../services/scanManager';
 import nostrService from '../services/nostrService';
 import ProfileSearchInput from '../components/ProfileSearchInput.vue';
-import NoteReviewModal from '../components/NoteReviewModal.vue';
+import NotePreview from '../components/NotePreview.vue';
 import { nip19 } from 'nostr-tools';
 
 export default {
   name: 'ScoutModeView',
   components: {
     ProfileSearchInput,
-    NoteReviewModal
+    NotePreview
   },
   props: {
     // Required for the in-app rendering (App.vue passes it); the routed
@@ -749,21 +683,14 @@ export default {
       posting: false,
       posted: false,
       postError: '',
+      postedRelayCount: 0,
       postedNevent: null,
       copiedEventId: false,
-      // Mutable-style review gate: the exact report is previewed and
-      // nothing is signed until the user confirms in the modal.
-      noteReview: {
-        show: false,
-        tags: [],
-        error: null,
-      },
       nostrClients: [
         { name: 'Primal', url: 'https://primal.net/e/', icon: '/clients/primal.png', iconBg: 'bg-white', iconOk: true },
         { name: 'Jumble', url: 'https://jumble.social/notes/', icon: '/clients/jumble.png', iconBg: 'bg-white', iconOk: true },
         { name: 'Iris', url: 'https://iris.to/', icon: '/clients/iris.png', iconBg: 'bg-black', iconOk: true },
       ],
-      showPostModal: false,
       isMyReport: false,
       expandedSections: {
         active: false,
@@ -794,6 +721,12 @@ export default {
         names[this.scoutTarget.npub] = this.targetUsername;
       }
       return names;
+    },
+    scoutNoteTags() {
+      return [
+        ['client', 'Plebs vs. Zombies', '31990:acd7818ead75a59d18a96ed87c8c0db56c98785c7df34eaeb9ab11fc7add70e7:1736530923', 'wss://relay.primal.net'],
+        ['t', 'PlebsVsZombies']
+      ];
     },
     // The scan itself lives in scanManager, so it keeps running (and can be
     // picked back up here) while the user is elsewhere in the app.
@@ -859,25 +792,6 @@ ${breakdownSection}Follow nostr:npub1pvz2c9z4pau26xdwfya24d0qhn6ne8zp9vwjuyxw629
 https://plebsvszombies.cc`;
       }
     },
-    formattedShareMessage() {
-      // Format the share message for display with styled mentions
-      // Replace the full npub with a styled @username for better UX
-      if (!this.shareMessage) return '';
-
-      const developerNpub = 'npub1pvz2c9z4pau26xdwfya24d0qhn6ne8zp9vwjuyxw629wkj9vh5lsrrsd4h';
-      let formatted = this.shareMessage
-        .replace(new RegExp(`nostr:${developerNpub}`, 'g'), '<span style="color: #c084fc; font-weight: 500;">@plebsvszombies</span>');
-
-      // Also replace the target npub with their @username if this is not "my report"
-      if (!this.isMyReport && this.scoutTarget?.npub && this.targetUsername) {
-        formatted = formatted.replace(
-          new RegExp(`nostr:${this.scoutTarget.npub}`, 'g'),
-          `<span style="color: #c084fc; font-weight: 500;">@${this.targetUsername}</span>`
-        );
-      }
-
-      return formatted.replace(/\n/g, '<br>');
-    },
     scoreBarSquares() {
       if (!this.scoutResults) return [];
       
@@ -915,7 +829,11 @@ https://plebsvszombies.cc`;
     startScout() {
       this.scoutComplete = false;
       this.scoutResults = null;
+      this.posted = false;
       this.postError = '';
+      this.postedRelayCount = 0;
+      this.postedNevent = null;
+      this.copiedEventId = false;
       console.log('🔍 Starting scout for:', this.scoutTarget);
       // App.vue (or scoutNewUser) has already cleared any other running scan.
       scanManager.startScout(this.scoutTarget);
@@ -945,7 +863,6 @@ https://plebsvszombies.cc`;
       this.selectedProfile = profile;
     },
     showScoutNewUser() {
-      this.showPostModal = false;
       this.showNewUserModal = true;
       this.selectedProfile = null;
 
@@ -1026,9 +943,11 @@ https://plebsvszombies.cc`;
         this.scoutResults = null;
         this.posted = false;
         this.postError = '';
+        this.postedRelayCount = 0;
+        this.postedNevent = null;
+        this.copiedEventId = false;
         this.copied = false;
         this.isMyReport = false;
-        this.showPostModal = false;
         this.expandedSections = {
           active: false,
           fresh: false,
@@ -1121,36 +1040,12 @@ https://plebsvszombies.cc`;
         document.body.removeChild(textArea);
       }
     },
-    scoutNoteTags() {
-      // Tags that ride with the report; also summarized in the review step
-      // (NoteReviewModal).
-      return [
-        ['client', 'Plebs vs. Zombies', '31990:acd7818ead75a59d18a96ed87c8c0db56c98785c7df34eaeb9ab11fc7add70e7:1736530923', 'wss://relay.primal.net'],
-        ['t', 'PlebsVsZombies']
-      ];
-    },
-    reviewNote() {
-      // Mutable-style preview step: nothing is signed or published until
-      // the user confirms in the modal.
-      if (!this.isLoggedIn || this.posting || this.posted) return;
-      this.noteReview = { show: true, tags: this.scoutNoteTags(), error: null };
-    },
-    async confirmNoteReview() {
-      if (!this.noteReview.show || this.noteReview.posting) return;
-      this.noteReview.error = null;
-      try {
-        await this.postToNostr();
-        if (this.posted) this.noteReview.show = false;
-        else this.noteReview.error = this.postError || 'Failed to publish';
-      } finally {
-        this.noteReview.posting = false;
-      }
-    },
     async postToNostr() {
-      if (!this.isLoggedIn) return;
+      if (!this.isLoggedIn || this.posting || this.posted) return;
 
       this.posting = true;
       this.postError = '';
+      this.postedRelayCount = 0;
       this.postedNevent = null;
       this.copiedEventId = false;
       
@@ -1161,7 +1056,7 @@ https://plebsvszombies.cc`;
         const event = {
           kind: 1, // Text note
           created_at: Math.floor(Date.now() / 1000),
-          tags: this.scoutNoteTags(),
+          tags: this.scoutNoteTags,
           content: this.shareMessage
         };
         
@@ -1205,6 +1100,7 @@ https://plebsvszombies.cc`;
         
         if (publishResults.successful > 0) {
           this.posted = true;
+          this.postedRelayCount = publishResults.successful;
           // Build an nevent (id + author + relay hints) so the note can be
           // opened in any client. Prefer the relays that actually accepted it;
           // fall back to the configured publish relays.
@@ -1227,7 +1123,6 @@ https://plebsvszombies.cc`;
               this.postedNevent = null;
             }
           }
-          this.showPostModal = true;
           console.log(`✅ Scout report posted to ${publishResults.successful}/${nostrService.getPublishRelays().length} relays`);
         } else {
           throw new Error('Failed to publish to any relays');

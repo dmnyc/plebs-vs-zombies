@@ -2,7 +2,7 @@
  * Scout Service - Analyze zombie follows for any Nostr user without signing in
  * This is a read-only service that doesn't require authentication
  */
-import NDK, { NDKEvent, NDKUser } from "@nostr-dev-kit/ndk";
+import NDK, { NDKEvent, NDKRelaySet, NDKUser } from "@nostr-dev-kit/ndk";
 import { SimplePool } from "nostr-tools";
 import immunityService from "./immunityService.js";
 import nostrService from "./nostrService.js";
@@ -187,21 +187,40 @@ class ScoutService {
     }
   }
 
+  scoutRelaySet(urls = null) {
+    const list = Array.from(
+      new Set(urls || Array.from(this.ndk?.pool?.relays?.keys() || [])),
+    ).filter(Boolean);
+    if (list.length === 0) return undefined;
+    try {
+      return NDKRelaySet.fromRelayUrls(list, this.ndk);
+    } catch (error) {
+      console.warn(`⚠️ Could not build scout relay set: ${error.message}`);
+      return undefined;
+    }
+  }
+
   async fetchUserRelays(pubkey) {
     try {
       console.log(`🔍 Fetching relay list for ${pubkey.substring(0, 8)}...`);
 
-      // Fetch NIP-65 relay list events (kind: 10002)
-      const relayListEvents = await this.ndk.fetchEvents({
+      // Fetch NIP-65 relay list events (kind: 10002) across all scout relays
+      const relaySet = this.scoutRelaySet();
+      const filter = {
         kinds: [10002],
         authors: [pubkey],
         limit: 1,
-      });
+      };
+      const relayListEvents = relaySet
+        ? await this.ndk.fetchEvents(filter, {}, relaySet)
+        : await this.ndk.fetchEvents(filter);
 
       const userRelays = [];
 
       if (relayListEvents.size > 0) {
-        const latestEvent = Array.from(relayListEvents)[0];
+        const latestEvent = Array.from(relayListEvents).sort(
+          (a, b) => (b.created_at || 0) - (a.created_at || 0),
+        )[0];
 
         // Parse relay tags
         for (const tag of latestEvent.tags) {
@@ -394,11 +413,11 @@ class ScoutService {
       return { active: [], fresh: [], rotting: [], ancient: [], burned: [] };
     }
 
-    // 1b. SMART RETRY: Use relay-aware targeting for high-accuracy verification
-    const usersWithNoActivity = followList.filter((pubkey) => {
-      const events = activityMap.get(pubkey) || [];
-      return events.length === 0;
-    });
+    // 1b. SMART RETRY: Use relay-aware targeting for everyone Pass 1 did not
+    // PROVE alive (0 events OR only stale events >= 120d old), so active users
+    // with a stale event on default relays still get checked on their NIP-65
+    // write relays and deep fallback relays.
+    const usersWithNoActivity = unresolvedUsers(followList, activityMap);
 
     if (usersWithNoActivity.length > 0) {
       console.log(
@@ -430,11 +449,10 @@ class ScoutService {
         progressCallback,
       );
 
-      // Merge retry results back into main activity data
+      // Merge retry results back into main activity data without replacing newer evidence
       let recoveredUsers = 0;
       for (const [pubkey, events] of retryResults.entries()) {
-        if (events.length > 0) {
-          activityMap.set(pubkey, events);
+        if (mergeIfNewer(activityMap, pubkey, events)) {
           console.log(
             `✅ RELAY RETRY SUCCESS: Found ${events.length} events for ${pubkey.substring(0, 8)}... using their preferred relays`,
           );
@@ -560,12 +578,15 @@ class ScoutService {
           // No `kinds`: any signed event proves the key is in use (bio or
           // list edits, articles, reactions...) — same rule as the hunt.
           authors: batch,
-          limit: limit * batch.length,
+          limit: Math.max(limit, 20) * batch.length,
           since: Math.floor(Date.now() / 1000) - 120 * 24 * 60 * 60, // 120 days
         };
 
+        const relaySet = this.scoutRelaySet();
         const events = await Promise.race([
-          this.ndk.fetchEvents(filter),
+          relaySet
+            ? this.ndk.fetchEvents(filter, {}, relaySet)
+            : this.ndk.fetchEvents(filter),
           new Promise((_, reject) =>
             setTimeout(
               () => reject(new Error("Activity fetch timeout")),

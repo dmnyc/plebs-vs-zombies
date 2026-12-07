@@ -456,6 +456,41 @@ export default {
   methods: {
     onInputChanged(value) {
       this.inputValue = value;
+      // Clear stale dropdown selection whenever the user edits or pastes a
+      // different value, otherwise clicking Check silently re-checks the
+      // previously selected profile.
+      if (this.selectedProfile) {
+        const selectedLabel = (
+          this.selectedProfile.display_name ||
+          this.selectedProfile.name ||
+          this.selectedProfile.npub ||
+          ''
+        ).trim();
+        if (value !== selectedLabel && value !== this.selectedProfile.npub) {
+          this.selectedProfile = null;
+        }
+      }
+    },
+    pickBestUsernameMatch(raw, results) {
+      if (!results || results.length === 0) return null;
+      const q = raw.trim().toLowerCase().replace(/^@/, '');
+      const nonBridged = results.filter(
+        (p) => !(p.nip05 || '').toLowerCase().includes('mostr.pub'),
+      );
+      const pool = nonBridged.length > 0 ? nonBridged : results;
+      const exact = pool.find((p) => {
+        const name = (p.name || '').trim().toLowerCase();
+        const displayName = (p.display_name || '').trim().toLowerCase();
+        const nip05 = (p.nip05 || '').trim().toLowerCase();
+        const nip05Local = nip05.split('@')[0];
+        return (
+          name === q ||
+          displayName === q ||
+          nip05 === q ||
+          (nip05Local && nip05Local === q)
+        );
+      });
+      return exact || pool[0];
     },
     // Programmatic entry point for embedded use (landing Zombie Tools):
     // resolves via the host-selected profile and runs the full check.
@@ -464,6 +499,7 @@ export default {
       await this.check(profile);
     },
     async runCheckOnValue(value) {
+      this.selectedProfile = null;
       this.$refs.searchInput?.setValue(value);
       await this.check();
     },
@@ -487,14 +523,12 @@ export default {
           const res = await this.$refs.searchInput.validateAndFetch();
           if (!res.valid) {
             // Plain username (the dashboard's More Tools box passes names
-            // through ?q=, which can't use the dropdown) — resolve the top
+            // through ?q=, which can't use the dropdown) — resolve the best
             // profile-search match instead of bouncing the user.
             const raw = this.inputValue.trim();
             if (raw && !this.$refs.searchInput.looksLikeIdentifier(raw)) {
               const results = await profileSearchService.debouncedSearch(raw, 15);
-              if (results.length > 0) {
-                profile = results[0];
-              }
+              profile = this.pickBestUsernameMatch(raw, results);
             }
             if (!profile) {
               this.error = res.error;
@@ -505,12 +539,20 @@ export default {
         }
 
         const hex = profile.pubkey;
+        const relayHints = Array.isArray(profile.relayHints)
+          ? profile.relayHints
+          : [];
         this.progress = 'Scanning relays for activity…';
 
         const [activity, profileMap] = await Promise.all([
-          nostrService.getProfileActivityDeep(hex, 10, (stage) => {
-            this.progress = stage;
-          }),
+          nostrService.getProfileActivityDeep(
+            hex,
+            10,
+            (stage) => {
+              this.progress = stage;
+            },
+            { relayHints },
+          ),
           nostrService.getProfileMetadata([hex]),
         ]);
 
@@ -522,7 +564,26 @@ export default {
           return;
         }
 
-        const activityMap = new Map([[hex, activity.events]]);
+        // Prefer freshly-fetched metadata for display, fall back to search result.
+        const meta = profileMap.get(hex) || {};
+
+        // A verified kind-0 profile event fetched by getProfileMetadata is
+        // itself a signed liveness event; fold it in if it's newer than what
+        // the activity scan saw so a recent profile update is never missed.
+        const events = [...(activity.events || [])];
+        if (
+          meta.lastSeen &&
+          (!events.length || meta.lastSeen > (events[0].created_at || 0))
+        ) {
+          events.unshift({
+            id: `profile:${hex}:${meta.lastSeen}`,
+            kind: 0,
+            created_at: meta.lastSeen,
+            pubkey: hex,
+          });
+        }
+
+        const activityMap = new Map([[hex, events]]);
         const zombies = zombieService.classifyZombies(activityMap, profileMap);
 
         // Find which bucket this pubkey landed in.
@@ -542,8 +603,6 @@ export default {
           return;
         }
 
-        // Prefer freshly-fetched metadata for display, fall back to search result.
-        const meta = profileMap.get(hex) || {};
         const displayProfile = {
           pubkey: hex,
           npub: profile.npub || meta.npub,

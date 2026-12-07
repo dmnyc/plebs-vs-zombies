@@ -115,7 +115,8 @@ export default {
       searching: false,
       validationMessage: '',
       validationState: null, // 'valid', 'error', null
-      selectedProfile: null
+      selectedProfile: null,
+      searchSeq: 0
     };
   },
   watch: {
@@ -155,6 +156,7 @@ export default {
     },
     async handleInput() {
       const value = this.inputValue.trim();
+      const seq = ++this.searchSeq;
 
       // Reset state
       this.validationMessage = '';
@@ -165,6 +167,7 @@ export default {
       if (!value) {
         this.suggestions = [];
         this.showDropdown = false;
+        this.searching = false;
         return;
       }
 
@@ -176,17 +179,22 @@ export default {
           // Valid format, try to fetch profile
           this.searching = true;
           this.showDropdown = true;
+          const relayHints = parsed.relays || [];
 
           try {
-            const profile = await profileSearchService.fetchProfile(parsed.pubkey, parsed.relays);
+            const profile = await profileSearchService.fetchProfile(parsed.pubkey, relayHints);
+            if (seq !== this.searchSeq) return;
 
             if (profile) {
-              this.suggestions = [profile];
+              this.suggestions = [
+                relayHints.length ? { ...profile, relayHints } : profile
+              ];
               this.validationMessage = '✅ Valid profile identifier';
               this.validationState = 'valid';
             } else {
               // Profile metadata not found, but npub is valid - create minimal profile
               const { nip19 } = await import('nostr-tools');
+              if (seq !== this.searchSeq) return;
               const minimalProfile = {
                 pubkey: parsed.pubkey,
                 npub: nip19.npubEncode(parsed.pubkey),
@@ -194,16 +202,19 @@ export default {
                 display_name: null,
                 picture: null,
                 nip05: null,
-                about: null
+                about: null,
+                relayHints
               };
               this.suggestions = [minimalProfile];
               this.validationMessage = '✅ Valid identifier (profile metadata not found, but you can still proceed)';
               this.validationState = 'valid';
             }
           } catch (error) {
+            if (seq !== this.searchSeq) return;
             console.error('Failed to fetch profile:', error);
             // Even on error, if we have a valid identifier, allow proceeding
             const { nip19 } = await import('nostr-tools');
+            if (seq !== this.searchSeq) return;
             const minimalProfile = {
               pubkey: parsed.pubkey,
               npub: nip19.npubEncode(parsed.pubkey),
@@ -211,13 +222,16 @@ export default {
               display_name: null,
               picture: null,
               nip05: null,
-              about: null
+              about: null,
+              relayHints
             };
             this.suggestions = [minimalProfile];
             this.validationMessage = '✅ Valid identifier (could not fetch metadata, but you can still proceed)';
             this.validationState = 'valid';
           } finally {
-            this.searching = false;
+            if (seq === this.searchSeq) {
+              this.searching = false;
+            }
           }
         } else if (value.length >= 63) {
           // Looks like an npub/nprofile/hex key but invalid format
@@ -225,6 +239,7 @@ export default {
           this.validationState = 'error';
           this.suggestions = [];
           this.showDropdown = false;
+          this.searching = false;
         }
       } else if (value.length >= 2) {
         // Username search with progressive results
@@ -235,11 +250,13 @@ export default {
         try {
           // Progressive callback to show results as they arrive
           const onResult = (profile) => {
+            if (seq !== this.searchSeq) return;
             // Add profile to suggestions as soon as it's found
             this.suggestions.push(profile);
           };
 
           const results = await profileSearchService.debouncedSearch(value, 15, onResult);
+          if (seq !== this.searchSeq) return;
 
           // Update with final results (in case any were added after callback)
           this.suggestions = results;
@@ -249,11 +266,16 @@ export default {
             this.validationState = null;
           }
         } catch (error) {
+          if (seq !== this.searchSeq) return;
           console.error('Search failed:', error);
           this.suggestions = [];
         } finally {
-          this.searching = false;
+          if (seq === this.searchSeq) {
+            this.searching = false;
+          }
         }
+      } else {
+        this.searching = false;
       }
     },
     handleFocus() {
@@ -351,11 +373,15 @@ export default {
         }
 
         // Valid format, try to fetch profile
+        const relayHints = parsed.relays || [];
         try {
-          const profile = await profileSearchService.fetchProfile(parsed.pubkey, parsed.relays);
+          const profile = await profileSearchService.fetchProfile(parsed.pubkey, relayHints);
 
           if (profile) {
-            return { valid: true, profile };
+            return {
+              valid: true,
+              profile: relayHints.length ? { ...profile, relayHints } : profile
+            };
           } else {
             // Create minimal profile
             const { nip19 } = await import('nostr-tools');
@@ -366,7 +392,8 @@ export default {
               display_name: null,
               picture: null,
               nip05: null,
-              about: null
+              about: null,
+              relayHints
             };
             return { valid: true, profile: minimalProfile };
           }
@@ -381,7 +408,8 @@ export default {
             display_name: null,
             picture: null,
             nip05: null,
-            about: null
+            about: null,
+            relayHints
           };
           return { valid: true, profile: minimalProfile };
         }
