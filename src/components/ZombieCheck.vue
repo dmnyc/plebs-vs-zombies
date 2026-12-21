@@ -639,7 +639,7 @@ export default {
       if (category === 'burned') {
         detail = 'This account has been marked as deleted.';
       } else if (displayCategory === 'infected') {
-        detail = `Quiet for ${this.formatGone(days)}. Has anyone done a wellness visit lately?`;
+        detail = `Quiet for ${this.formatGone(days)}. Has anyone done a welfare check lately?`;
       } else if (category === 'active') {
         detail = days != null
           ? `Active — last seen ${this.formatGone(days)} ago.`
