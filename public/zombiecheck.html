@@ -1396,14 +1396,17 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       if (!url) return null;
       if (!skipCache && imageCache.has(url)) return imageCache.get(url);
 
-      const proxies = [
+      const candidates = [
         `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=128&h=128&fit=cover&a=attention`,
         `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=128&h=128`,
         `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=256&h=256`,
+        // Direct fetch last — hosts like Imgur rate-limit wsrv.nl with 429 while
+        // serving Access-Control-Allow-Origin: * directly to browsers.
+        url,
       ];
-      for (const proxyUrl of proxies) {
+      for (const candidateUrl of candidates) {
         try {
-          const response = await fetch(proxyUrl);
+          const response = await fetch(candidateUrl);
           if (!response.ok) continue;
           const blob = await response.blob();
           if (!blob.type.startsWith('image/')) continue;

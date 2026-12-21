@@ -267,9 +267,28 @@ export function canvasToBlob(canvas, type = 'image/png', quality = 0.95) {
 // swaps proxied copies in before capture. Persists across renders.
 const imageCache = new Map();
 
+async function blobToDataUrl(blob) {
+  if (typeof FileReader !== 'undefined') {
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return `data:${blob.type};base64,${btoa(binary)}`;
+}
+
 /**
  * Load a single image as a data URL, retrying through the wsrv.nl image
- * proxy (which serves permissive CORS headers) when the origin may not.
+ * proxy (which serves permissive CORS headers) when the origin may not, and
+ * falling back to a direct CORS fetch when the proxy itself is blocked or
+ * rate-limited (e.g. Imgur 429s to wsrv.nl).
  * Returns null if every attempt fails; the caller falls back to a local
  * default avatar.
  */
@@ -280,25 +299,23 @@ export async function loadImageAsBase64(url, skipCache = false) {
     return imageCache.get(url);
   }
 
-  const proxies = [
+  const candidates = [
     `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=128&h=128&fit=cover&a=attention`,
     `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=128&h=128`,
     `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=256&h=256`,
+    // Direct fetch last — hosts like Imgur rate-limit wsrv.nl with 429 while
+    // serving Access-Control-Allow-Origin: * directly to browsers.
+    url,
   ];
 
-  for (const proxyUrl of proxies) {
+  for (const candidateUrl of candidates) {
     try {
-      const response = await fetch(proxyUrl);
+      const response = await fetch(candidateUrl);
       if (!response.ok) continue;
       const blob = await response.blob();
       if (!blob.type.startsWith('image/')) continue;
 
-      const base64 = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
+      const base64 = await blobToDataUrl(blob);
 
       imageCache.set(url, base64);
       return base64;

@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildShareNote,
   ZOMBIECHECK_BASE_URL,
 } from "../src/lib/sharing/noteText.js";
+import { loadImageAsBase64 } from "../src/services/imageUpload.js";
 
 const aliveResult = {
   emoji: "🫀",
@@ -95,5 +96,54 @@ describe("buildShareNote", () => {
       "I just ran a zombie check on Anonymous and here's what I found:",
     );
     expect(content).toContain(`Run your own zombie check: ${ZOMBIECHECK_BASE_URL}`);
+  });
+});
+
+describe("loadImageAsBase64", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("falls back to direct CORS fetch when image proxies fail (e.g. Imgur 429 to wsrv.nl)", async () => {
+    const avatarUrl = "https://i.imgur.com/ziUXMu9.jpg";
+    const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    const fetchMock = vi.fn(async (input) => {
+      const requested = String(input);
+      if (requested === avatarUrl) {
+        return new Response(jpegBytes, {
+          status: 200,
+          headers: { "content-type": "image/jpeg" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          status: "error",
+          code: 404,
+          message: "The requested URL returned error: 429",
+        }),
+        {
+          status: 404,
+          headers: { "content-type": "application/json" },
+        },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const dataUrl = await loadImageAsBase64(avatarUrl, true);
+    expect(dataUrl).toBe("data:image/jpeg;base64,/9j/2Q==");
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenLastCalledWith(avatarUrl);
+  });
+
+  it("returns null when all proxy and direct attempts fail", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const dataUrl = await loadImageAsBase64(
+      "https://example.invalid/missing.png",
+      true,
+    );
+    expect(dataUrl).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });
