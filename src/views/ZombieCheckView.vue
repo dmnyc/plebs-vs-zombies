@@ -1,8 +1,6 @@
 <template>
   <div class="max-w-2xl mx-auto">
-    <div class="card">
-      <ZombieCheck />
-    </div>
+    <ZombieCheck />
   </div>
 </template>
 

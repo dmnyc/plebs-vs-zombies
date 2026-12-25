@@ -207,71 +207,142 @@ Classification bands mirror the in-app ZombieCheck.vue component:
   </header>
 
   <main class="container mx-auto px-4 py-8">
-    <div class="max-w-2xl mx-auto card p-6">
-      <div class="text-center mb-6">
-        <div class="text-4xl mb-3">🧟‍♀️☑️</div>
-        <h2 class="text-2xl mb-2">Zombie Check</h2>
-        <p class="text-gray-400 text-sm">
-          Check whether any Nostr user is a zombie and see how long they've been gone.
-        </p>
-      </div>
-
-      <div class="space-y-4">
-        <div class="relative">
-          <label class="block text-sm font-medium text-gray-300 mb-2" for="npub-input">
-            Search by username or paste an npub:
-          </label>
-          <input
-            id="npub-input"
-            type="text"
-            placeholder="name or npub1…"
-            class="input w-full px-3 py-2 text-sm"
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
-          />
-
-          <!-- Search results dropdown -->
-          <div
-            id="search-results"
-            class="hidden absolute z-20 mt-1 w-full max-h-72 overflow-y-auto card border border-gray-700 rounded-lg shadow-xl"
-          ></div>
+    <div class="max-w-2xl mx-auto">
+      <!-- Page header (mirrors Mutable's PageHeader + ZombieCheck.vue) -->
+      <div class="flex items-center gap-4 flex-wrap">
+        <div
+          class="w-[52px] h-[52px] rounded-[14px] bg-gradient-to-br from-green-600 to-green-800 text-white flex items-center justify-center flex-none shadow-[0_10px_24px_-10px_rgb(2_6_23/0.6),inset_0_1px_0_rgb(255_255_255/0.25)] ring-1 ring-white/10"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20.44"
+            height="26"
+            viewBox="0 0 617.99 786.16"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M592.38,564.69c-.07-44.08-.49-196.65-3.08-253.06C580.79,126.58,431-12.18,268.92.85,106.84,13.89-18.84,174.81,2.33,358.82c4.97,43.28,20.37,142.81,30.36,206.05-13.49,1.86-23.88,13.43-23.88,27.42v193.84h19.41c-.09-5.12,2.5-10.28,8.36-12.78,45.64-19.48,93.75-34.3,143.72-43.85-6.4-31-18.08-60.05-34.17-86.15-8.75-14.19,6.04-31.13,21.1-23.97,25.25,11.99,48.7,27.08,69.96,44.73.26-3.1.5-6.19.72-9.29-31.1-56.48-70.53-108.68-117.53-154.62-10.45-10.2-16.84-23.73-17.82-38.3-1.72-25.32-8.67-50.04-20.38-72.52-3.47-6.67-7.03-35.24-5.36-42.56,5.79-25.35,6.22-51.8,1-77.5-3.03-14.93,9.4-29.05,24.3-25.89,14.7,3.12,27.64,12.41,33.45,27.18,6.05,15.36,16.41,47.01,18.51,63.37,2.99,23.51,1.34,38.74-3.24,40.75,8.85,13.06,15.51,27.37,19.77,42.47,4.7.94,9.72,1.88,14.98,2.85l-.79-1.85c-2.15-68.72-20.26-134.21-50.98-192.5-4.54-8.61-6.52-18.46-4.78-28.04,5.87-32.25,15.11-63.14,27.36-92.31,3-7.16,9.19-12.71,16.73-14.57,13.71-3.36,26.74-8.67,38.76-15.6,18.57-10.73,38.63,11.33,26.99,29.34-8.56,13.22-20.19,24.58-34.37,32.88-2.66,22.39-3.75,44.82-3.28,67.15,10.75,18.1,20.23,36.98,28.3,56.55,1.92.48,3.89.8,5.86,1.12-4.98-27.18-7.71-54.62-7.99-82.04-.05-5.08.89-10.16,2.74-14.9,10.77-27.47,24.15-54.06,40.04-79.39,8.13-12.95,23.23-19.74,38.28-17.04,13.85,2.49,27.83,4.17,41.87,5.01,20.15,1.22,26.02,28.57,8.29,38.2-13.56,7.38-28.52,12.32-44.29,14.36-5.45,16.3-12.07,32.21-19.86,47.59.66,26.28,4.1,52.67,10.83,78.7,7.17,2.28,14.41,4.33,21.72,6.15,4.67-19.73,10.99-38.73,19.09-56.7,11.84-16.95,22.27-35.03,31.08-54.08,6.95-14.99,23.76-22.83,39.49-17.75,11.77,3.79,23.69,7.27,35.78,10.41,16.12,4.2,19.72,26.07,5.39,34.55-9.66,5.72-20.48,9.62-31.96,11.31-7.17,19.92-15.44,39.28-24.72,57.99-1.61,15.94-3.96,31.75-6.94,47.45,3.65,4.29,7.32,8.58,10.87,13,19.33-15.47,39.79-30.29,63.08-39,16.85-6.3,40.75-1.27,50.55,8.34s20.22,18.48,31.17,26.61c6.02,4.47,8.75,12.38,5.8,19.27-1.45,3.41-3.47,6.63-6.08,9.55-5.1,5.72-11.63,8.86-21.46,7.64-12.95-1.61-34.61-20.3-43.44-28.47-4.71,14.36-13.89,26.46-25.73,34.89-5.69,18.53-9.94,37.76-12.41,57.66,12.95,43.17,16.92,95.3,10.73,142.52-4.18,32-17.36,60.58-36.76,83.46-1.06,8.83-2.23,17.64-3.48,26.44,26.14-52.51,65.48-97.27,113.82-129.83,14.51-9.77,32.62,6.76,23.77,21.85-33.74,57.57-50.95,126-45.07,198.79.07.08.12.15.19.24,27.36,7.92,54.08,17.36,80.02,28.32,5.91,2.5,8.52,7.69,8.43,12.84h19.76v-193.84c0-14.6-11.31-26.57-25.66-27.61l.05-.02Z" />
+          </svg>
         </div>
-
-        <button id="check-btn" class="btn-primary w-full rounded-lg px-4 py-2 flex items-center justify-center gap-2">
-          <span id="check-spinner" class="spinner hidden"></span>
-          <span id="check-label">🧟 Check for Zombie</span>
-        </button>
-
-        <p id="progress" class="text-xs text-gray-400 text-center"></p>
-        <p id="error" class="text-red-400 text-xs text-center"></p>
+        <div class="min-w-0">
+          <h2
+            class="font-main font-bold text-3xl tracking-tight text-gray-50 leading-tight"
+            style="text-shadow: none;"
+          >
+            Zombie Check
+          </h2>
+          <p class="text-sm text-gray-400 mt-0.5">
+            Check whether any Nostr user is a zombie and see how long they've been gone. No login required.
+          </p>
+        </div>
       </div>
 
-      <!-- Result -->
-      <!-- Self-contained frame: designed to be screenshotted and shared as-is,
-           so it carries its own opaque background and a small brand mark
-           rather than relying on whatever's behind it on the page. Mirrors
-           src/components/ZombieCheck.vue. -->
-      <div id="result" class="mt-6 rounded-2xl border-2 p-6 hidden">
-        <div class="flex items-center gap-4 mb-4">
-          <img id="r-avatar" src="/default-avatar.svg" alt="" class="w-14 h-14 rounded-full object-cover bg-gray-700 flex-shrink-0" />
-          <div class="min-w-0 flex-1">
-            <div id="r-name" class="font-bold text-white truncate">Anonymous</div>
-            <a id="r-npub" href="#" target="_blank" rel="noopener noreferrer" class="text-xs text-gray-400 hover:text-gray-200 font-mono truncate block"></a>
+      <!-- Search panel -->
+      <section class="relative z-20 rounded-xl border border-white/10 bg-[#192130]/90 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.06)] mt-6">
+        <div class="p-5">
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <div class="relative flex-1">
+              <input
+                id="npub-input"
+                type="text"
+                placeholder="npub, NIP-05, name or hex pubkey"
+                class="w-full px-4 py-2.5 bg-[#111827]/90 border border-white/15 rounded-[10px] text-gray-100 text-sm outline-none focus:border-green-500 focus:shadow-[0_0_0_3px_rgb(22_163_74/0.18)] transition-all disabled:opacity-60"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+              />
+
+              <!-- Search results dropdown -->
+              <div
+                id="search-results"
+                class="hidden absolute z-30 left-0 right-0 mt-1 bg-[#111827] rounded-[10px] border border-white/15 shadow-xl max-h-72 overflow-y-auto"
+              ></div>
+            </div>
+
+            <button
+              id="check-btn"
+              class="px-5 py-2.5 bg-gradient-to-b from-green-600 to-green-800 text-white rounded-[10px] font-semibold text-sm shadow-[0_4px_16px_-6px_rgb(22_163_74/0.55),inset_0_1px_0_rgb(255_255_255/0.25)] hover:brightness-105 transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2 whitespace-nowrap"
+            >
+              <svg
+                id="check-spinner"
+                class="hidden w-[15px] h-[15px] animate-spin"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+              </svg>
+              <svg
+                id="check-icon"
+                class="w-[15px] h-[15px]"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <span id="check-label">Check for Zombie</span>
+            </button>
           </div>
         </div>
-        <div class="text-center py-2">
-          <div id="r-emoji" class="text-5xl mb-2"></div>
-          <div id="r-label" class="text-2xl font-bold"></div>
-          <p id="r-detail" class="text-sm font-medium text-gray-200 mt-2"></p>
-          <p id="r-lastseen" class="text-xs text-gray-500 mt-1"></p>
-          <p id="r-deletion" class="text-xs mt-2"></p>
+      </section>
+
+      <!-- Progress -->
+      <p id="progress-wrap" class="hidden mt-6 text-sm text-gray-400 flex items-center gap-2">
+        <svg
+          class="w-[14px] h-[14px] animate-spin flex-none"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+        </svg>
+        <span id="progress" class="truncate"></span>
+      </p>
+
+      <p id="error" role="alert" class="hidden mt-6 text-sm text-red-400 [overflow-wrap:anywhere]"></p>
+
+      <!-- Result -->
+      <!-- Self-contained verdict card matching Mutable's Zombie Check (without
+           the Mutable logo in the bottom byline). Mirrors
+           src/components/ZombieCheck.vue. -->
+      <div id="result" class="mt-5 rounded-xl border-2 p-6 hidden">
+        <div class="flex items-center gap-4">
+          <img id="r-avatar" src="/default-avatar.svg" alt="" class="w-12 h-12 rounded-full object-cover bg-white/10 flex-none" />
+          <div class="min-w-0">
+            <p id="r-name" class="font-semibold text-gray-50 truncate">Anonymous</p>
+            <a id="r-npub" href="#" target="_blank" rel="noopener noreferrer" class="font-mono text-xs text-gray-400 hover:text-gray-200 truncate block"></a>
+          </div>
+        </div>
+        <div class="text-center py-4">
+          <div id="r-emoji" class="text-5xl leading-none"></div>
+          <p id="r-label" class="font-bold text-2xl mt-2"></p>
+          <p id="r-detail" class="text-sm font-medium text-gray-50 mt-2"></p>
+          <p id="r-lastseen" class="text-xs text-gray-400 mt-1"></p>
+          <p id="r-deletion" class="text-xs mt-2 text-gray-300"></p>
         </div>
 
-        <!-- Brand watermark -->
-        <div class="flex items-center justify-center mt-5 pt-4 border-t border-white/10">
-          <span class="font-horror text-zombie-green text-lg" style="text-shadow: 0 0 12px rgba(92, 219, 92, 0.35);">
-            Plebs vs. Zombies
+        <!-- Inline flow with vertical-align: middle on the logo — flex
+             centering is what html2canvas gets wrong, so the shared image's
+             byline stays honest only if the live card uses the same inline
+             layout. -->
+        <div class="text-center mt-4 pt-4 border-t border-white/10">
+          <span class="text-xs text-gray-400 mr-2">by</span>
+          <span class="inline text-xs font-semibold text-green-400">
+            <img src="/logo.svg" alt="" width="14" height="14" class="inline-block align-middle mr-1.5" />Plebs vs. Zombies
           </span>
         </div>
       </div>
@@ -280,59 +351,203 @@ Classification bands mirror the in-app ZombieCheck.vue component:
            Blossom, and hand the visitor a finished note / download / link.
            Deliberately outside the result frame, so a screenshot of just the
            card — or the html2canvas capture of it — doesn't include them. -->
-      <div id="share-actions" class="mt-4 space-y-2 hidden">
+      <div id="share-actions" class="mt-4 space-y-4 hidden">
         <div class="grid grid-cols-2 gap-2">
-          <button id="share-note-btn" class="btn-primary rounded-lg px-4 py-2 flex items-center justify-center gap-2">
-            <span id="share-spinner" class="spinner hidden"></span>
-            <span id="share-label">📤 Share as Note</span>
+          <button
+            id="share-note-btn"
+            class="px-4 py-2 bg-gradient-to-b from-green-600 to-green-800 text-white rounded-[10px] text-sm font-semibold shadow-[0_4px_16px_-6px_rgb(22_163_74/0.55),inset_0_1px_0_rgb(255_255_255/0.25)] hover:brightness-105 transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2"
+          >
+            <svg
+              id="share-spinner"
+              class="hidden w-[15px] h-[15px] animate-spin"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+            </svg>
+            <svg
+              id="share-icon"
+              class="w-[15px] h-[15px]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <span id="share-label">Preview &amp; Share as Note</span>
           </button>
-          <button id="copy-note-btn" class="rounded-lg px-4 py-2 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-            📋 Copy Note Text
+          <button
+            id="copy-note-btn"
+            class="px-4 py-2 bg-[#111827]/90 border border-white/10 text-gray-300 hover:text-white hover:border-white/25 rounded-[10px] text-sm font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2"
+          >
+            <svg
+              id="copy-note-icon"
+              class="w-[15px] h-[15px]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+            </svg>
+            <svg
+              id="copy-note-check"
+              class="hidden w-[15px] h-[15px]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+            <span id="copy-note-label">Copy Note Text</span>
           </button>
-          <button id="download-img-btn" class="rounded-lg px-4 py-2 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-            ⬇️ Download Image
+          <button
+            id="download-img-btn"
+            class="px-4 py-2 bg-[#111827]/90 border border-white/10 text-gray-300 hover:text-white hover:border-white/25 rounded-[10px] text-sm font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2"
+          >
+            <svg
+              class="w-[15px] h-[15px]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" x2="12" y1="15" y2="3" />
+            </svg>
+            <span>Download Image</span>
           </button>
-          <button id="copy-img-btn" class="rounded-lg px-4 py-2 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-            🔗 Copy Image Link
+          <button
+            id="copy-img-btn"
+            class="px-4 py-2 bg-[#111827]/90 border border-white/10 text-gray-300 hover:text-white hover:border-white/25 rounded-[10px] text-sm font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2"
+          >
+            <svg
+              id="copy-img-icon"
+              class="w-[15px] h-[15px]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 17H7A5 5 0 0 1 7 7h2" />
+              <path d="M15 7h2a5 5 0 1 1 0 10h-2" />
+              <line x1="8" x2="16" y1="12" y2="12" />
+            </svg>
+            <svg
+              id="copy-img-check"
+              class="hidden w-[15px] h-[15px]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+            <span id="copy-img-label">Copy Image Link</span>
           </button>
         </div>
         <label class="flex items-center justify-center gap-2 text-xs text-gray-400 cursor-pointer select-none">
-          <input id="share-include-image" type="checkbox" checked class="accent-zombie-green" />
+          <input id="share-include-image" type="checkbox" checked class="accent-green-600" />
           Include image link in note
         </label>
-        <p id="share-hint" class="hidden text-xs text-center text-gray-500">
+        <p id="share-hint" class="hidden text-xs text-center text-gray-400">
           Publishing needs a Nostr signer (NIP-07). Copy the note text to post
           it yourself — tick "Include image link" and the card image attaches
           at the end.
         </p>
         <p id="share-status" class="text-xs text-center"></p>
-        <a id="share-note-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden block text-xs text-center text-zombie-green hover:text-green-300 underline">
+        <a id="share-note-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden block text-xs text-center text-green-400 hover:underline">
           View your note ↗
         </a>
       </div>
 
-      <!-- Result footer: a copyable deep link to re-run this exact check, and
-           the reset back to a blank search. Deliberately outside the result
-           frame, so screenshots stay clean. -->
-      <div id="result-footer" class="mt-4 space-y-2 hidden">
+      <!-- Result footer: a copyable deep link to re-run this exact check, relay
+           count, and reset back to a blank search. Deliberately outside the
+           result frame, so screenshots stay clean. -->
+      <div id="result-footer" class="mt-4 space-y-4 hidden">
         <div class="flex items-center gap-2">
           <input
             id="direct-link"
             type="text"
             readonly
-            class="input flex-1 px-3 py-2 text-xs font-mono text-gray-400"
+            class="flex-1 min-w-0 px-3 py-2 bg-[#111827]/90 border border-white/15 rounded-[10px] text-gray-300 text-xs font-mono"
             onclick="this.select()"
           />
-          <button id="copy-link-btn" class="rounded-lg px-3 py-2 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap">
-            🔗 Copy Link
+          <button
+            id="copy-link-btn"
+            class="px-3 py-2 bg-[#111827]/90 border border-white/10 text-gray-300 hover:text-white hover:border-white/25 rounded-[10px] text-[13px] font-semibold transition-colors whitespace-nowrap flex items-center gap-1.5"
+          >
+            <svg
+              id="copy-link-icon"
+              class="w-[14px] h-[14px]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 17H7A5 5 0 0 1 7 7h2" />
+              <path d="M15 7h2a5 5 0 1 1 0 10h-2" />
+              <line x1="8" x2="16" y1="12" y2="12" />
+            </svg>
+            <svg
+              id="copy-link-check"
+              class="hidden w-[14px] h-[14px]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+            <span id="copy-link-label">Copy Link</span>
           </button>
         </div>
-        <button id="reset-btn" class="w-full rounded-lg px-4 py-2 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-          🔁 Check another user
-        </button>
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <p id="relays-checked" class="text-xs text-gray-400"></p>
+          <button
+            id="reset-btn"
+            class="ml-auto px-3.5 py-2 bg-[#111827]/90 border border-white/10 text-gray-300 hover:text-white hover:border-white/25 rounded-[10px] text-[13px] font-semibold transition-colors"
+          >
+            Check another user
+          </button>
+        </div>
       </div>
 
-      <div class="mt-8 pt-6 border-t border-gray-700/50 text-center">
+      <div class="mt-8 pt-6 border-t border-white/10 text-center">
         <a href="/" class="text-sm text-zombie-green hover:underline">
           ← Back to Plebs vs. Zombies
         </a>
@@ -359,21 +574,18 @@ Classification bands mirror the in-app ZombieCheck.vue component:
     </div>
   </div>
 
-  <!-- Off-screen share frame: the PVZ-branded outer shell that only exists
-       for the shared PNG (html2canvas can't capture display:none elements,
-       so it parks at -10000px). The visible result card above stays as-is;
-       at capture time the card is cloned into #sf-verdict. -->
-  <div id="share-frame" aria-hidden="true" style="position: absolute; top: -10000px; left: -10000px; width: 540px;">
-    <div id="share-frame-card" class="rounded-3xl overflow-hidden" style="border: 1px solid rgba(92, 219, 92, 0.22); background:
-      radial-gradient(600px 420px at 12% 0%, rgba(92, 219, 92, 0.10), transparent 60%),
-      radial-gradient(560px 400px at 100% 10%, rgba(142, 48, 235, 0.12), transparent 60%),
-      linear-gradient(180deg, #0d1512 0%, #0a0f0c 100%);">
-      <div class="flex items-center justify-center gap-3 px-6 pt-8 pb-3">
-        <img id="sf-logo" src="/logo.svg" alt="" class="w-12 h-12 flex-shrink-0 object-contain" />
-        <!-- top: -17px — html2canvas places Creepster text ~17px below the
-             flex centerline (browser centers it correctly; measured from the
-             captured PNG). The frame is capture-only, so correct it here. -->
-        <span class="font-horror text-zombie-green text-3xl leading-none" style="position: relative; top: -17px; text-shadow: 0 0 28px rgba(92, 219, 92, 0.35), 0 2px 12px rgba(0, 0, 0, 0.6); letter-spacing: 0.01em;">Plebs vs. Zombies</span>
+  <!-- Off-screen share frame: the opaque outer shell that only exists for
+       the shared PNG (html2canvas can't capture display:none elements, so it
+       parks at -10000px). The visible result card above stays as-is; at
+       capture time the card is cloned into #sf-verdict. Mirrors
+       src/components/ZombieCheck.vue. -->
+  <div id="share-frame" aria-hidden="true" style="position: absolute; top: -10000px; left: -10000px; width: 560px;">
+    <div id="share-frame-card" class="rounded-3xl overflow-hidden" style="border: 1px solid rgba(255, 255, 255, 0.14); background:
+      radial-gradient(600px 420px at 12% 0%, rgba(34, 197, 94, 0.10), transparent 60%),
+      radial-gradient(560px 400px at 100% 10%, rgba(220, 38, 38, 0.08), transparent 60%),
+      linear-gradient(180deg, #14161d 0%, #0e0f14 100%);">
+      <div class="flex items-center justify-center px-8 pt-6 pb-2">
+        <img id="sf-wordmark" src="/zombie_check_wordmark.svg" alt="Zombie Check" class="w-[340px] max-w-full" />
       </div>
       <div id="sf-verdict" class="px-7 py-3"></div>
       <div class="px-8 pt-6 pb-8 text-center">
@@ -529,9 +741,10 @@ Classification bands mirror the in-app ZombieCheck.vue component:
         const seen = newest === null
           ? 'nothing yet'
           : `newest ${formatGone(newest)} ago`;
-        els.progress.textContent =
+        setProgress(
           `Searching ${groupLabel} — ${completed}/${relays.length} checked ` +
-          `(${relayName(url)}) · ${current.length} events, ${seen}`;
+          `(${relayName(url)}) · ${current.length} events, ${seen}`,
+        );
         // Once the answer can't change, don't keep the user waiting on the
         // slowest relay in the set.
         if (stopWhen && stopWhen(current)) resolveEarly();
@@ -567,60 +780,36 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       return days !== null && days < ALIVE_DAYS;
     };
 
-    // U+1FAC0 (anatomical heart) arrived in Emoji 13.0 (2020). Every other
-    // emoji here predates 2017, so on a platform whose emoji font stopped
-    // before 13.0 — notably Windows 10, which never got it — the "Alive!"
-    // verdict renders as a blank box while everything around it is fine.
-    // Since that's the most common verdict, detect the gap once and swap in
-    // an SVG only for those users; anyone whose system has the glyph keeps
-    // their own native artwork. Mirrors ZombieCheck.vue.
-    const HEART_FALLBACK_SRC = '/heart-anatomical.svg';
-    let heartGlyphSupported = null;
+    // Always render the "Alive!" heart with the Noto anatomical heart SVG so
+    // every platform sees identical artwork instead of betting on the OS emoji
+    // font (Windows 10 never got Emoji 13.0). Mirrors Mutable & ZombieCheck.vue.
+    const HEART_ICON_SRC = '/heart-anatomical.svg';
 
-    function supportsAnatomicalHeart() {
-      if (heartGlyphSupported !== null) return heartGlyphSupported;
-      try {
-        const ctx = document.createElement('canvas').getContext('2d');
-        if (!ctx) return (heartGlyphSupported = false);
-        ctx.font = '32px sans-serif';
-        const heart = ctx.measureText('\u{1FAC0}').width;
-        const missing = ctx.measureText('\uFFFF').width;      // unassigned
-        const present = ctx.measureText('\u{1F480}').width;   // skull, Emoji 1.0
-        // A glyph the font lacks collapses to the same notdef box as U+FFFF;
-        // a real emoji matches the advance width of other emoji.
-        heartGlyphSupported = heart !== missing && heart === present;
-      } catch (_) {
-        heartGlyphSupported = false; // fall back to the SVG, which always renders
-      }
-      return heartGlyphSupported;
-    }
-
-    // Category chrome (border/gradient/text classes) — mirrors
-    // CATEGORY_DISPLAY in src/components/ZombieCheck.vue exactly, so the
-    // result card looks identical whether it's rendered here or in the app.
+    // Category chrome (border/tint/text classes) — mirrors CATEGORY_DISPLAY in
+    // src/components/ZombieCheck.vue and Mutable's ZombieCheck.tsx exactly.
     const CATEGORY_STYLE = {
       active: {
-        borderClass: 'border-zombie-green bg-gradient-to-br from-green-900/40 to-zombie-dark',
-        textClass: 'text-zombie-green',
+        borderClass: 'border-green-500/40 bg-green-500/10',
+        textClass: 'text-green-400',
       },
       infected: {
-        borderClass: 'border-yellow-500/50 bg-gradient-to-br from-yellow-900/40 to-zombie-dark',
+        borderClass: 'border-yellow-500/50 bg-yellow-500/10',
         textClass: 'text-yellow-300',
       },
       fresh: {
-        borderClass: 'border-yellow-600/50 bg-gradient-to-br from-yellow-900/40 to-zombie-dark',
+        borderClass: 'border-yellow-600/50 bg-yellow-500/10',
         textClass: 'text-yellow-400',
       },
       rotting: {
-        borderClass: 'border-orange-600/50 bg-gradient-to-br from-orange-900/40 to-zombie-dark',
+        borderClass: 'border-orange-600/50 bg-orange-500/10',
         textClass: 'text-orange-400',
       },
       ancient: {
-        borderClass: 'border-red-700/50 bg-gradient-to-br from-red-900/40 to-zombie-dark',
+        borderClass: 'border-red-700/50 bg-red-500/10',
         textClass: 'text-red-400',
       },
       burned: {
-        borderClass: 'border-gray-600 bg-gradient-to-br from-gray-800/60 to-zombie-dark',
+        borderClass: 'border-gray-500/50 bg-gray-500/10',
         textClass: 'text-gray-300',
       },
     };
@@ -636,7 +825,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
           detail: 'No activity found on any relay we checked.' };
       }
       if (days < 60) {
-        return { key: 'active', emoji: '🫀', iconFallback: HEART_FALLBACK_SRC,
+        return { key: 'active', emoji: '🫀', iconSrc: HEART_ICON_SRC,
           label: 'Alive!', detail: `Active — last seen ${formatGone(days)} ago.`, beat: true };
       }
       if (days < 120) {
@@ -666,7 +855,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
           ? Math.floor((Date.now() / 1000 - firstMarkedDeletedAt) / 86400)
           : null;
         return {
-          icon: '⚠️', textClass: 'text-red-400 font-medium',
+          icon: '⚠️', textClass: 'text-gray-300',
           text: deletedDays != null
             ? `This profile is currently flagged as deleted (marked deleted ${formatGone(deletedDays)} ago).`
             : 'This profile is currently flagged as deleted.',
@@ -674,12 +863,12 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       }
       if (everMarkedDeleted) {
         return {
-          icon: '🩹', textClass: 'text-yellow-400 font-medium',
+          icon: '🩹', textClass: 'text-gray-300',
           text: 'A past deletion request was found in this profile\'s history, but it looks like it has since been restored.',
         };
       }
       return {
-        icon: '✅', textClass: 'text-gray-200 font-medium',
+        icon: '✅', textClass: 'text-gray-300',
         text: 'No deletion request found.',
       };
     }
@@ -819,7 +1008,9 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       results: document.getElementById('search-results'),
       btn: document.getElementById('check-btn'),
       spinner: document.getElementById('check-spinner'),
+      checkIcon: document.getElementById('check-icon'),
       label: document.getElementById('check-label'),
+      progressWrap: document.getElementById('progress-wrap'),
       progress: document.getElementById('progress'),
       error: document.getElementById('error'),
       result: document.getElementById('result'),
@@ -835,10 +1026,17 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       shareActions: document.getElementById('share-actions'),
       shareBtn: document.getElementById('share-note-btn'),
       shareSpinner: document.getElementById('share-spinner'),
+      shareIcon: document.getElementById('share-icon'),
       shareLabel: document.getElementById('share-label'),
       copyNoteBtn: document.getElementById('copy-note-btn'),
+      copyNoteIcon: document.getElementById('copy-note-icon'),
+      copyNoteCheck: document.getElementById('copy-note-check'),
+      copyNoteLabel: document.getElementById('copy-note-label'),
       downloadBtn: document.getElementById('download-img-btn'),
       copyImgBtn: document.getElementById('copy-img-btn'),
+      copyImgIcon: document.getElementById('copy-img-icon'),
+      copyImgCheck: document.getElementById('copy-img-check'),
+      copyImgLabel: document.getElementById('copy-img-label'),
       includeImage: document.getElementById('share-include-image'),
       shareHint: document.getElementById('share-hint'),
       shareStatus: document.getElementById('share-status'),
@@ -846,8 +1044,22 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       resultFooter: document.getElementById('result-footer'),
       directLink: document.getElementById('direct-link'),
       copyLinkBtn: document.getElementById('copy-link-btn'),
+      copyLinkIcon: document.getElementById('copy-link-icon'),
+      copyLinkCheck: document.getElementById('copy-link-check'),
+      copyLinkLabel: document.getElementById('copy-link-label'),
+      relaysChecked: document.getElementById('relays-checked'),
       resetBtn: document.getElementById('reset-btn'),
     };
+
+    function setProgress(text) {
+      els.progress.textContent = text || '';
+      els.progressWrap.classList.toggle('hidden', !text);
+    }
+
+    function setError(text) {
+      els.error.textContent = text || '';
+      els.error.classList.toggle('hidden', !text);
+    }
 
     function looksLikeIdentifier(value) {
       const v = value.trim();
@@ -1042,14 +1254,15 @@ Classification bands mirror the in-app ZombieCheck.vue component:
 
     async function check(presetHex = null, presetRelayHints = []) {
       hideResults();
-      els.error.textContent = '';
+      setError('');
       els.result.classList.add('hidden');
       els.shareActions.classList.add('hidden');
       els.resultFooter.classList.add('hidden');
       els.spinner.classList.remove('hidden');
-      els.label.textContent = 'Checking…';
+      els.checkIcon.classList.add('hidden');
       els.btn.disabled = true;
-      els.progress.textContent = 'Resolving identifier…';
+      els.input.disabled = true;
+      setProgress('Resolving identifier…');
 
       const pool = new SimplePool();
       const extraQueried = []; // user's own relays, so we can close them too
@@ -1063,7 +1276,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
             hex = resolved.pubkey;
             relayHints = resolved.relayHints;
           } else if (rawInput.length >= 2) {
-            els.progress.textContent = 'Resolving name…';
+            setProgress('Resolving name…');
             const searchEvents = await searchUsers(rawInput, 15);
             const candidates = searchEvents.map(parseProfile).filter(Boolean);
             const picked = pickBestProfile(rawInput, candidates);
@@ -1105,7 +1318,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
         // from there joins the profile history below (including deletion
         // flags, so a cached "deleted" profile is still reported).
         if (!profileEvents.length) {
-          els.progress.textContent = 'Checking profile cache…';
+          setProgress('Checking profile cache…');
           const cached = await fetchPrimalProfileEvents(hex);
           for (const e of cached) {
             try {
@@ -1117,7 +1330,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
         // retains kind-0 profiles the relays prune (see fetchVertexProfile
         // above for the disclosure note).
         if (!profileEvents.length) {
-          els.progress.textContent = 'Checking the Vertex relay…';
+          setProgress('Checking the Vertex relay…');
           const vertex = await fetchVertexProfile(hex);
           if (vertex) profileEvents.push(vertex);
         }
@@ -1270,29 +1483,31 @@ Classification bands mirror the in-app ZombieCheck.vue component:
         }
 
         const deletionStatus = buildDeletionStatus(deleted, everMarkedDeleted, firstMarkedDeletedAt);
-        render(hex, profile, classify(days, deleted), newest, deletionStatus);
+        render(hex, profile, classify(days, deleted), newest, deletionStatus, queriedKeys.size);
       } catch (e) {
         console.error('Zombie Check failed:', e);
-        els.error.textContent = e?.message || 'Failed to check this user. Try again.';
+        setError(e?.message || 'Failed to check this user. Try again.');
       } finally {
         try { pool.close([...RELAYS, ...extraQueried]); } catch (_) {}
         els.spinner.classList.add('hidden');
-        els.label.textContent = '🧟 Check for Zombie';
+        els.checkIcon.classList.remove('hidden');
         els.btn.disabled = false;
-        els.progress.textContent = '';
+        els.input.disabled = false;
+        setProgress('');
       }
     }
 
-    const RESULT_BASE_CLASSES = 'mt-6 rounded-2xl border-2 p-6';
+    const RESULT_BASE_CLASSES = 'mt-5 rounded-xl border-2 p-6';
 
     // What the share flow needs from the most recent render. Cleared per
-    // check(); uploadedImageUrl caches the Blossom URL so repeated share
-    // actions don't re-upload the same card.
+    // check(); uploadedImageUrl and shareBlob cache the capture & Blossom URL
+    // so repeated share actions don't re-render or re-upload the same card.
     let lastResult = null;
     let uploadedImageUrl = null;
+    let shareBlob = null;
     let shareBusy = false;
 
-    function render(hex, profile, verdict, newest, deletionStatus) {
+    function render(hex, profile, verdict, newest, deletionStatus, relaysQueried = 0) {
       const npub = nip19.npubEncode(hex);
       els.avatar.src = profile.picture || '/default-avatar.svg';
       els.avatar.onerror = () => { els.avatar.src = '/default-avatar.svg'; };
@@ -1300,12 +1515,14 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       els.npub.textContent = `${npub.slice(0, 12)}…${npub.slice(-6)}`;
       els.npub.href = `https://jumble.social/users/${npub}`;
 
-      if (verdict.iconFallback && !supportsAnatomicalHeart()) {
+      if (verdict.iconSrc) {
         els.emoji.textContent = '';
         const img = document.createElement('img');
-        img.src = verdict.iconFallback;
+        img.src = verdict.iconSrc;
         img.alt = verdict.label;
-        img.className = 'inline-block align-middle h-12 w-12';
+        img.width = 48;
+        img.height = 48;
+        img.className = 'inline-block align-middle';
         els.emoji.appendChild(img);
       } else {
         els.emoji.textContent = verdict.emoji;
@@ -1314,10 +1531,10 @@ Classification bands mirror the in-app ZombieCheck.vue component:
 
       const style = CATEGORY_STYLE[verdict.key] || CATEGORY_STYLE.ancient;
       els.rlabel.textContent = verdict.label;
-      els.rlabel.className = `text-2xl font-bold ${style.textClass}`;
+      els.rlabel.className = `font-bold text-2xl mt-2 ${style.textClass}`;
       els.detail.textContent = verdict.detail;
       els.lastseen.textContent = newest
-        ? `Last activity: ${new Date(newest.created_at * 1000).toLocaleDateString()}`
+        ? `Last activity: ${new Date(newest.created_at * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`
         : '';
       els.deletion.textContent = `${deletionStatus.icon} ${deletionStatus.text}`;
       els.deletion.className = `text-xs mt-2 ${deletionStatus.textClass}`;
@@ -1325,9 +1542,10 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       els.result.className = `${RESULT_BASE_CLASSES} ${style.borderClass}`;
 
       // Stash what the share flow needs, and surface the share actions for
-      // this fresh result (each new verdict invalidates any earlier upload).
+      // this fresh result (each new verdict invalidates any earlier capture/upload).
       lastResult = { hex, npub, profile, verdict, deletionStatus, newest };
       uploadedImageUrl = null;
+      shareBlob = null;
       els.shareNoteLink.classList.add('hidden');
       els.shareStatus.textContent = '';
       // Publishing is for signed-in visitors; everyone else gets the
@@ -1337,8 +1555,11 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       els.shareActions.classList.remove('hidden');
 
       // Deep link straight back to this exact check — the page auto-runs it
-      // on load (see the ?npub= handling at the bottom).
+      // on load (see the ?npub= handling below).
       els.directLink.value = `${ZOMBIECHECK_BASE_URL}?npub=${npub}`;
+      els.relaysChecked.textContent = relaysQueried
+        ? `Checked ${relaysQueried} ${relaysQueried === 1 ? 'relay' : 'relays'}.`
+        : '';
       els.resultFooter.classList.remove('hidden');
     }
 
@@ -1365,7 +1586,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       } else {
         // Raw search text (dashboard More Tools links): resolve to the best
         // non-bridged name match, then check that profile.
-        els.progress.textContent = 'Resolving name…';
+        setProgress('Resolving name…');
         searchUsers(preset, 15).then((events) => {
           const profiles = events.map(parseProfile).filter(Boolean);
           const profile = pickBestProfile(preset, profiles);
@@ -1433,21 +1654,23 @@ Classification bands mirror the in-app ZombieCheck.vue component:
     }
 
     // html2canvas re-fetches every image itself and silently drops any that
-    // fail — a flaky same-origin re-fetch of /logo.svg cost captured PNGs
-    // their header zombie face. Fetch it once as a data URL and keep it, so
-    // the capture never depends on a second network round-trip.
-    let logoDataUrl = null;
-    let heartDataUrl = null;
+    // fail — a flaky same-origin re-fetch of an SVG cost captured PNGs their
+    // header art or byline logo. Fetch each SVG once as a data URL and
+    // rasterize it to PNG with the browser's native SVG renderer so the
+    // capture never depends on a second network round-trip.
+    const svgAssetCache = new Map();
     async function sameOriginSvgDataUrl(path) {
-      const svg = await (await fetch(path)).text();
-      return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+      if (svgAssetCache.has(path)) return svgAssetCache.get(path);
+      try {
+        const svg = await (await fetch(path)).text();
+        const dataUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+        svgAssetCache.set(path, dataUrl);
+        return dataUrl;
+      } catch (_) {
+        return null;
+      }
     }
 
-    // html2canvas draws SVG <img>s through its own loader and can still drop
-    // a large one (the logo is a 754x828 clip-pathed SVG) — the header face
-    // went missing again in shared PNGs even with the data URL inlined.
-    // Rasterize it ourselves with the browser's native SVG renderer and hand
-    // html2canvas a plain PNG instead.
     async function svgToPngDataUrl(svgDataUrl, height) {
       const img = new Image();
       img.src = svgDataUrl;
@@ -1460,48 +1683,65 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       return canvas.toDataURL('image/png');
     }
 
+    async function sameOriginRasterDataUrl(path, height) {
+      const key = `${path}@${height}`;
+      if (svgAssetCache.has(key)) return svgAssetCache.get(key);
+      const svgUrl = await sameOriginSvgDataUrl(path);
+      if (!svgUrl) return null;
+      try {
+        const pngUrl = await svgToPngDataUrl(svgUrl, height);
+        svgAssetCache.set(key, pngUrl);
+        return pngUrl;
+      } catch (_) {
+        return svgUrl;
+      }
+    }
+
     // 268-byte fallback avatar, inlined — same failure class as the logo,
     // and it's the face shown when a profile has no picture.
     const DEFAULT_AVATAR_DATA_URL =
       'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHZpZXdCb3g9IjAgMCAzMiAzMiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSIxNiIgZmlsbD0iIzM3NDE1MSIvPgogIDxjaXJjbGUgY3g9IjE2IiBjeT0iMTIiIHI9IjUiIGZpbGw9IiM5Q0EzQUYiLz4KICA8cGF0aCBkPSJNNiAyNmMwLTUuNSA0LjUtMTAgMTAtMTBzMTAgNC41IDEwIDEwIiBmaWxsPSIjOUNBM0FGIi8+Cjwvc3ZnPg==';
 
-    // The shared PNG is built in the off-screen PVZ-branded frame (see the
-    // #share-frame markup), not captured from the live card directly. The
-    // clone gets fixed up for capture-hostile styling: `truncate`
-    // (overflow:hidden) clips text bottoms in html2canvas output, and the
-    // in-card brand watermark is redundant under the frame's own header.
+    // The shared PNG is built in the off-screen frame (see the #share-frame
+    // markup), not captured from the live card directly. The clone gets fixed
+    // up for capture-hostile styling: `truncate` (overflow:hidden) clips text
+    // bottoms in html2canvas output, and the byline logo is nudged down onto
+    // html2canvas's drawn text baseline (matching Mutable & ZombieCheck.vue).
     function prepareCardClone() {
       const clone = els.result.cloneNode(true);
       clone.removeAttribute('id');
-      clone.classList.remove('mt-6');
+      clone.classList.remove('mt-5', 'mt-6');
       clone.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
-      const watermark = clone.querySelector('.border-t');
-      if (watermark) watermark.remove();
       clone.querySelectorAll('.truncate').forEach((n) => {
         n.classList.remove('truncate');
         n.style.overflow = 'visible';
         n.style.whiteSpace = 'normal';
         n.style.overflowWrap = 'anywhere';
       });
+      const byline = clone.querySelector('.border-t');
+      if (byline) {
+        byline.querySelectorAll('img').forEach((img) => {
+          img.style.position = 'relative';
+          img.style.top = '0.5em';
+        });
+      }
       return clone;
     }
 
     async function captureResultCard() {
       if (!lastResult) throw new Error('No result to share yet.');
-      // Inline the header logo as a data URL (see sameOriginSvgDataUrl above).
-      // Best-effort: if even this fetch fails, keep the original src.
-      const frameLogo = document.getElementById('sf-logo');
-      if (frameLogo && !logoDataUrl) {
-        try {
-          const svgUrl = await sameOriginSvgDataUrl('/logo.svg');
-          try { logoDataUrl = await svgToPngDataUrl(svgUrl, 192); }
-          catch (_) { logoDataUrl = svgUrl; }
-        } catch (_) {}
+      // Inline every SVG as a rasterized PNG/data URL so html2canvas never
+      // drops them on a second network round-trip.
+      const frameWordmark = document.getElementById('sf-wordmark');
+      if (frameWordmark) {
+        const wordmark = await sameOriginRasterDataUrl('/zombie_check_wordmark.svg', 160);
+        if (wordmark) {
+          frameWordmark.src = wordmark;
+          try { await frameWordmark.decode(); } catch (_) {}
+        }
       }
-      if (frameLogo && logoDataUrl) {
-        frameLogo.src = logoDataUrl;
-        try { await frameLogo.decode(); } catch (_) {}
-      }
+      const pvzLogo = await sameOriginRasterDataUrl('/logo.svg', 64);
+      const heartImg = await sameOriginRasterDataUrl(HEART_ICON_SRC, 128);
       const frameCard = document.getElementById('share-frame-card');
       const verdictSlot = document.getElementById('sf-verdict');
       verdictSlot.innerHTML = '';
@@ -1511,16 +1751,16 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       // with no useful error. Falls back to the inlined default avatar.
       const picture = lastResult.profile.picture;
       const proxied = picture ? await loadImageAsBase64(picture) : null;
-      const avatarImg = clone.querySelector('img');
-      if (avatarImg) avatarImg.src = proxied || DEFAULT_AVATAR_DATA_URL;
-      // Same re-fetch failure class as the logo: the verdict icon is an <img>
-      // (not a glyph) on systems lacking U+1FAC0, so inline it too.
-      for (const img of clone.querySelectorAll(`img[src="${HEART_FALLBACK_SRC}"]`)) {
-        try {
-          heartDataUrl = heartDataUrl || await sameOriginSvgDataUrl(HEART_FALLBACK_SRC);
-          img.src = heartDataUrl;
-        } catch (_) {}
-      }
+      clone.querySelectorAll('img').forEach((img) => {
+        const src = img.getAttribute('src') || '';
+        if (src.includes('logo.svg') && pvzLogo) {
+          img.src = pvzLogo;
+        } else if (src.includes('heart-anatomical.svg') && heartImg) {
+          img.src = heartImg;
+        } else if (!src.startsWith('data:')) {
+          img.src = proxied || DEFAULT_AVATAR_DATA_URL;
+        }
+      });
       verdictSlot.appendChild(clone);
       // Let the avatar decode and layout settle before rasterizing.
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -1531,6 +1771,13 @@ Classification bands mirror the in-app ZombieCheck.vue component:
         logging: false,
       });
       return await canvasToBlob(canvas);
+    }
+
+    async function getShareBlob() {
+      if (!shareBlob) {
+        shareBlob = await captureResultCard();
+      }
+      return shareBlob;
     }
 
     // ----- Blossom upload (BUD-01) -----
@@ -1698,7 +1945,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       els.downloadBtn.disabled = busy;
       els.copyImgBtn.disabled = busy;
       els.shareSpinner.classList.toggle('hidden', !busy);
-      els.shareLabel.textContent = busy ? 'Sharing…' : '📤 Share as Note';
+      els.shareIcon.classList.toggle('hidden', busy);
       if (progressText) {
         els.shareStatus.textContent = progressText;
         els.shareStatus.className = 'text-xs text-center text-gray-400';
@@ -1715,7 +1962,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
 
     async function ensureShareImage() {
       if (uploadedImageUrl) return uploadedImageUrl;
-      const blob = await captureResultCard();
+      const blob = await getShareBlob();
       const filename = `zombie-check-${(lastResult.npub || 'result').slice(0, 20)}.png`;
       uploadedImageUrl = await uploadToBlossom(blob, filename);
       return uploadedImageUrl;
@@ -1845,16 +2092,17 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       if (!canPublishNotes()) return;
       // The preview shows the locally-rendered card; the Blossom upload
       // happens only on publish (per the footnote below the preview).
-      setShareBusy(true, 'Rendering preview…');
+      setShareBusy(true, els.includeImage.checked ? 'Rendering preview…' : '');
       try {
-        const blob = await captureResultCard();
+        const blob = els.includeImage.checked ? await getShareBlob() : null;
         const { content, tags } = buildShareNote(lastResult, null);
         noteReviewState = {
           open: true, posting: false, content, tags,
-          imageUrl: URL.createObjectURL(blob),
+          imageUrl: blob ? URL.createObjectURL(blob) : null,
         };
         reviewEls.error.classList.add('hidden');
         renderNoteReview();
+        els.shareStatus.textContent = '';
         reviewEls.overlay.classList.remove('hidden');
       } catch (e) {
         console.error('Note preview failed:', e);
@@ -1902,7 +2150,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       // Blossom, and its URL attaches at the end of the text — so the pasted
       // note carries the image without any manual attaching. The upload is
       // cached in uploadedImageUrl and shared with the other share actions.
-      setShareBusy(true, els.includeImage.checked ? 'Rendering image…' : '');
+      setShareBusy(true, els.includeImage.checked ? 'Uploading image…' : '');
       try {
         // The clipboard write is initiated synchronously (see
         // writeClipboardWhenReady) — only the text resolution is async.
@@ -1911,10 +2159,14 @@ Classification bands mirror the in-app ZombieCheck.vue component:
           return buildShareNote(lastResult, imageUrl).content;
         })();
         await writeClipboardWhenReady(textPromise);
-        els.copyNoteBtn.textContent = '✅ Copied!';
+        els.copyNoteIcon.classList.add('hidden');
+        els.copyNoteCheck.classList.remove('hidden');
+        els.copyNoteLabel.textContent = 'Copied!';
         els.shareStatus.textContent = '';
         setTimeout(() => {
-          els.copyNoteBtn.textContent = '📋 Copy Note Text';
+          els.copyNoteCheck.classList.add('hidden');
+          els.copyNoteIcon.classList.remove('hidden');
+          els.copyNoteLabel.textContent = 'Copy Note Text';
         }, 2000);
       } catch (e) {
         console.error('Note text copy failed:', e);
@@ -1928,7 +2180,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       if (!lastResult || shareBusy) return;
       setShareBusy(true, 'Rendering image…');
       try {
-        const blob = await captureResultCard();
+        const blob = await getShareBlob();
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.download = `zombie-check-${(lastResult.npub || 'result').slice(0, 20)}.png`;
@@ -1952,9 +2204,13 @@ Classification bands mirror the in-app ZombieCheck.vue component:
         // part; the write itself starts at click time.
         const urlPromise = ensureShareImage();
         await writeClipboardWhenReady(urlPromise);
-        els.copyImgBtn.textContent = '✅ Link Copied!';
+        els.copyImgIcon.classList.add('hidden');
+        els.copyImgCheck.classList.remove('hidden');
+        els.copyImgLabel.textContent = 'Link Copied!';
         setTimeout(() => {
-          els.copyImgBtn.textContent = '🔗 Copy Image Link';
+          els.copyImgCheck.classList.add('hidden');
+          els.copyImgIcon.classList.remove('hidden');
+          els.copyImgLabel.textContent = 'Copy Image Link';
         }, 2000);
         els.shareStatus.textContent = '';
       } catch (e) {
@@ -1974,14 +2230,16 @@ Classification bands mirror the in-app ZombieCheck.vue component:
     function resetPage() {
       lastResult = null;
       uploadedImageUrl = null;
+      shareBlob = null;
       shareBusy = false;
       els.result.classList.add('hidden');
       els.shareActions.classList.add('hidden');
       els.resultFooter.classList.add('hidden');
-      els.error.textContent = '';
-      els.progress.textContent = '';
+      setError('');
+      setProgress('');
       els.input.value = '';
       els.directLink.value = '';
+      els.relaysChecked.textContent = '';
       hideResults();
       history.replaceState(null, '', location.pathname);
       els.input.focus();
@@ -1991,9 +2249,13 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       if (!els.directLink.value) return;
       try {
         await navigator.clipboard.writeText(els.directLink.value);
-        els.copyLinkBtn.textContent = '✅ Copied!';
+        els.copyLinkIcon.classList.add('hidden');
+        els.copyLinkCheck.classList.remove('hidden');
+        els.copyLinkLabel.textContent = 'Copied!';
         setTimeout(() => {
-          els.copyLinkBtn.textContent = '🔗 Copy Link';
+          els.copyLinkCheck.classList.add('hidden');
+          els.copyLinkIcon.classList.remove('hidden');
+          els.copyLinkLabel.textContent = 'Copy Link';
         }, 2000);
       } catch (_) {
         // Focus-fallback: select it so a manual Ctrl/Cmd-C still works.

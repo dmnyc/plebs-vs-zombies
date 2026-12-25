@@ -1,100 +1,197 @@
 <template>
   <div>
-    <div class="text-center mb-6">
-      <div class="text-4xl mb-3">🧟‍♀️☑️</div>
-      <h3 class="text-xl mb-2 text-zombie-green">Zombie Check</h3>
-      <p class="text-gray-400 text-sm">
-        Check whether any Nostr user is a zombie and see how long they've been gone.
-      </p>
+    <!-- Page header (omitted when embedded inline on the landing page) -->
+    <div v-if="!hideInput" class="flex items-center gap-4 flex-wrap">
+      <div
+        class="w-[52px] h-[52px] rounded-[14px] bg-gradient-to-br from-green-600 to-green-800 text-white flex items-center justify-center flex-none shadow-[0_10px_24px_-10px_rgb(2_6_23/0.6),inset_0_1px_0_rgb(255_255_255/0.25)] ring-1 ring-white/10"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20.44"
+          height="26"
+          viewBox="0 0 617.99 786.16"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M592.38,564.69c-.07-44.08-.49-196.65-3.08-253.06C580.79,126.58,431-12.18,268.92.85,106.84,13.89-18.84,174.81,2.33,358.82c4.97,43.28,20.37,142.81,30.36,206.05-13.49,1.86-23.88,13.43-23.88,27.42v193.84h19.41c-.09-5.12,2.5-10.28,8.36-12.78,45.64-19.48,93.75-34.3,143.72-43.85-6.4-31-18.08-60.05-34.17-86.15-8.75-14.19,6.04-31.13,21.1-23.97,25.25,11.99,48.7,27.08,69.96,44.73.26-3.1.5-6.19.72-9.29-31.1-56.48-70.53-108.68-117.53-154.62-10.45-10.2-16.84-23.73-17.82-38.3-1.72-25.32-8.67-50.04-20.38-72.52-3.47-6.67-7.03-35.24-5.36-42.56,5.79-25.35,6.22-51.8,1-77.5-3.03-14.93,9.4-29.05,24.3-25.89,14.7,3.12,27.64,12.41,33.45,27.18,6.05,15.36,16.41,47.01,18.51,63.37,2.99,23.51,1.34,38.74-3.24,40.75,8.85,13.06,15.51,27.37,19.77,42.47,4.7.94,9.72,1.88,14.98,2.85l-.79-1.85c-2.15-68.72-20.26-134.21-50.98-192.5-4.54-8.61-6.52-18.46-4.78-28.04,5.87-32.25,15.11-63.14,27.36-92.31,3-7.16,9.19-12.71,16.73-14.57,13.71-3.36,26.74-8.67,38.76-15.6,18.57-10.73,38.63,11.33,26.99,29.34-8.56,13.22-20.19,24.58-34.37,32.88-2.66,22.39-3.75,44.82-3.28,67.15,10.75,18.1,20.23,36.98,28.3,56.55,1.92.48,3.89.8,5.86,1.12-4.98-27.18-7.71-54.62-7.99-82.04-.05-5.08.89-10.16,2.74-14.9,10.77-27.47,24.15-54.06,40.04-79.39,8.13-12.95,23.23-19.74,38.28-17.04,13.85,2.49,27.83,4.17,41.87,5.01,20.15,1.22,26.02,28.57,8.29,38.2-13.56,7.38-28.52,12.32-44.29,14.36-5.45,16.3-12.07,32.21-19.86,47.59.66,26.28,4.1,52.67,10.83,78.7,7.17,2.28,14.41,4.33,21.72,6.15,4.67-19.73,10.99-38.73,19.09-56.7,11.84-16.95,22.27-35.03,31.08-54.08,6.95-14.99,23.76-22.83,39.49-17.75,11.77,3.79,23.69,7.27,35.78,10.41,16.12,4.2,19.72,26.07,5.39,34.55-9.66,5.72-20.48,9.62-31.96,11.31-7.17,19.92-15.44,39.28-24.72,57.99-1.61,15.94-3.96,31.75-6.94,47.45,3.65,4.29,7.32,8.58,10.87,13,19.33-15.47,39.79-30.29,63.08-39,16.85-6.3,40.75-1.27,50.55,8.34s20.22,18.48,31.17,26.61c6.02,4.47,8.75,12.38,5.8,19.27-1.45,3.41-3.47,6.63-6.08,9.55-5.1,5.72-11.63,8.86-21.46,7.64-12.95-1.61-34.61-20.3-43.44-28.47-4.71,14.36-13.89,26.46-25.73,34.89-5.69,18.53-9.94,37.76-12.41,57.66,12.95,43.17,16.92,95.3,10.73,142.52-4.18,32-17.36,60.58-36.76,83.46-1.06,8.83-2.23,17.64-3.48,26.44,26.14-52.51,65.48-97.27,113.82-129.83,14.51-9.77,32.62,6.76,23.77,21.85-33.74,57.57-50.95,126-45.07,198.79.07.08.12.15.19.24,27.36,7.92,54.08,17.36,80.02,28.32,5.91,2.5,8.52,7.69,8.43,12.84h19.76v-193.84c0-14.6-11.31-26.57-25.66-27.61l.05-.02Z" />
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h2
+          class="font-main font-bold text-3xl tracking-tight text-gray-50 leading-tight"
+          style="text-shadow: none;"
+        >
+          Zombie Check
+        </h2>
+        <p class="text-sm text-gray-400 mt-0.5">
+          Check whether any Nostr user is a zombie and see how long they've been gone. No login required.
+        </p>
+      </div>
     </div>
 
     <!-- Kept mounted even when hideInput: check() resolves names through
          this component's search machinery, it's just visually replaced by
          the host's own input. -->
-    <div v-show="!hideInput" class="space-y-4">
-      <div>
-        <label class="block text-sm font-medium text-gray-300 mb-2">
-          Search for a user or paste an npub/hex pubkey:
-        </label>
-        <ProfileSearchInput
-          ref="searchInput"
-          placeholder="name or npub1…"
-          @profile-selected="onProfileSelected"
-          @input-changed="onInputChanged"
-        />
+    <section
+      v-show="!hideInput"
+      class="relative z-20 rounded-xl border border-white/10 bg-[#192130]/90 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.06)] mt-6"
+    >
+      <div class="p-5">
+        <div class="flex flex-col sm:flex-row sm:items-start gap-2.5">
+          <div class="relative flex-1">
+            <ProfileSearchInput
+              ref="searchInput"
+              placeholder="npub, NIP-05, name or hex pubkey"
+              :disabled="checking"
+              @profile-selected="onProfileSelected"
+              @input-changed="onInputChanged"
+            />
+          </div>
+
+          <button
+            @click="check()"
+            :disabled="!inputValue || checking"
+            class="px-5 py-2.5 bg-gradient-to-b from-green-600 to-green-800 text-white rounded-[10px] font-semibold text-sm shadow-[0_4px_16px_-6px_rgb(22_163_74/0.55),inset_0_1px_0_rgb(255_255_255/0.25)] hover:brightness-105 transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2 whitespace-nowrap"
+          >
+            <svg
+              v-if="checking"
+              class="w-[15px] h-[15px] animate-spin"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+            </svg>
+            <svg
+              v-else
+              class="w-[15px] h-[15px]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <span>Check for Zombie</span>
+          </button>
+        </div>
+
+        <button
+          v-if="signedInNpub && !checking && !result"
+          type="button"
+          @click="checkMe"
+          class="mt-3 inline-flex items-center gap-2 text-sm font-medium text-gray-300 hover:text-white transition-colors"
+        >
+          <svg
+            class="w-[14px] h-[14px]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          Check me
+        </button>
       </div>
+    </section>
 
-      <button
-        @click="check()"
-        :disabled="!inputValue || checking"
-        class="btn-primary w-full flex items-center justify-center gap-2"
-        :class="{ 'opacity-50 cursor-not-allowed': !inputValue || checking }"
+    <!-- Progress -->
+    <p v-if="checking && progress" class="mt-6 text-sm text-gray-400 flex items-center gap-2">
+      <svg
+        class="w-[14px] h-[14px] animate-spin flex-none"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
       >
-        <span v-if="checking" class="spinner-sm inline-block"></span>
-        <span>{{ checking ? 'Checking…' : '🧟 Check for Zombie' }}</span>
-      </button>
+        <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+      </svg>
+      <span class="truncate">{{ progress }}</span>
+    </p>
 
-      <p v-if="progress" class="text-xs text-gray-400 text-center">{{ progress }}</p>
-      <p v-if="error" class="text-red-400 text-xs text-center">{{ error }}</p>
-    </div>
+    <p v-if="error && !checking" role="alert" class="mt-6 text-sm text-red-400 [overflow-wrap:anywhere]">
+      {{ error }}
+    </p>
 
     <!-- Result -->
-    <div v-if="result" class="mt-6">
-      <!-- Self-contained frame: designed to be screenshotted and shared as-is,
-           so it carries its own opaque background and a small brand mark
-           rather than relying on whatever's behind it on the page. The share
-           actions and "Check another user" button below are deliberately
-           outside this frame, so a screenshot of just this card — or the
-           html2canvas capture of it — doesn't include them. -->
+    <div v-if="result" class="mt-5 space-y-4">
       <div
         ref="resultCard"
-        class="rounded-2xl border-2 p-4 sm:p-6"
+        class="rounded-xl border-2 p-6"
         :class="result.borderClass"
       >
-        <div class="flex items-center gap-3 sm:gap-4 mb-4">
+        <div class="flex items-center gap-4">
           <img
             :src="result.profile.picture || '/default-avatar.svg'"
             :alt="result.displayName"
-            class="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover bg-gray-700 flex-shrink-0"
+            class="w-12 h-12 rounded-full object-cover bg-white/10 flex-none"
             @error="onAvatarError"
           />
-          <div class="min-w-0 flex-1">
-            <div class="font-bold text-white truncate">{{ result.displayName }}</div>
+          <div class="min-w-0">
+            <p class="font-semibold text-gray-50 truncate">{{ result.displayName }}</p>
             <a
               :href="`https://jumble.social/users/${result.profile.npub}`"
               target="_blank"
               rel="noopener noreferrer"
-              class="text-xs text-gray-400 hover:text-gray-200 font-mono truncate block"
+              class="font-mono text-xs text-gray-400 hover:text-gray-200 truncate block"
             >
               {{ shortNpub(result.profile.npub) }}
             </a>
           </div>
         </div>
 
-        <div class="text-center py-2">
-          <div class="text-5xl mb-2 inline-block" :class="{ 'animate-heartbeat': result.beat }">
+        <div class="text-center py-4">
+          <div class="text-5xl leading-none" :class="{ 'animate-heartbeat': result.beat }">
             <img
               v-if="result.iconSrc"
               :src="result.iconSrc"
               :alt="result.label"
-              class="h-12 w-12 inline-block align-middle"
+              width="48"
+              height="48"
+              class="inline-block align-middle"
             />
             <template v-else>{{ result.emoji }}</template>
           </div>
-          <div class="text-2xl font-bold" :class="result.textClass">{{ result.label }}</div>
-          <p class="text-sm font-medium text-gray-200 mt-2">{{ result.detail }}</p>
-          <p v-if="result.lastSeenDate" class="text-xs text-gray-500 mt-1">
+          <p class="font-bold text-2xl mt-2" :class="result.textClass">{{ result.label }}</p>
+          <p class="text-sm font-medium text-gray-50 mt-2">{{ result.detail }}</p>
+          <p v-if="result.lastSeenDate" class="text-xs text-gray-400 mt-1">
             Last activity: {{ result.lastSeenDate }}
           </p>
-          <p class="text-xs mt-2" :class="result.deletionStatus.textClass">
+          <p class="text-xs mt-2 text-gray-300">
             {{ result.deletionStatus.icon }} {{ result.deletionStatus.text }}
           </p>
         </div>
 
-        <!-- Brand watermark -->
-        <div class="flex items-center justify-center mt-5 pt-4 border-t border-white/10">
-          <span class="font-horror text-zombie-green text-lg [text-shadow:0_0_12px_rgb(92_219_92_/_0.35)]">
-            Plebs vs. Zombies
+        <!-- Inline flow with vertical-align: middle on the logo — flex
+             centering is what html2canvas gets wrong, so the shared image's
+             byline stays honest only if the live card uses the same inline
+             layout. -->
+        <div class="text-center mt-4 pt-4 border-t border-white/10">
+          <span class="text-xs text-gray-400 mr-2">by</span>
+          <span class="inline text-xs font-semibold text-green-400">
+            <img
+              src="/logo.svg"
+              alt=""
+              width="14"
+              height="14"
+              class="inline-block align-middle mr-1.5"
+            />Plebs vs. Zombies
           </span>
         </div>
       </div>
@@ -103,95 +200,224 @@
            Blossom, and hand the user a finished note / download / link.
            Share as Note is for signed-in users; everyone else gets the
            copy-and-post-yourself path. -->
-      <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div class="grid grid-cols-2 gap-2">
         <button
           @click="shareAsNote"
           :disabled="shareBusy || !canPublishNotes"
-          class="btn-primary rounded-lg px-3 sm:px-4 py-2.5 text-sm flex items-center justify-center gap-2"
-          :class="{ 'opacity-50 cursor-not-allowed': shareBusy || !canPublishNotes }"
+          class="px-4 py-2 bg-gradient-to-b from-green-600 to-green-800 text-white rounded-[10px] text-sm font-semibold shadow-[0_4px_16px_-6px_rgb(22_163_74/0.55),inset_0_1px_0_rgb(255_255_255/0.25)] hover:brightness-105 transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2"
         >
-          <span v-if="shareBusy" class="spinner-sm inline-block"></span>
-          <span>{{ shareBusy ? 'Sharing…' : '📤 Share as Note' }}</span>
+          <svg
+            v-if="shareBusy"
+            class="w-[15px] h-[15px] animate-spin"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+          </svg>
+          <svg
+            v-else
+            class="w-[15px] h-[15px]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span>Preview &amp; Share as Note</span>
         </button>
         <button
           @click="copyNoteText"
           :disabled="shareBusy"
-          class="rounded-lg px-3 sm:px-4 py-2.5 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors"
-          :class="{ 'opacity-50 cursor-not-allowed': shareBusy }"
+          class="px-4 py-2 bg-[#111827]/90 border border-white/10 text-gray-300 hover:text-white hover:border-white/25 rounded-[10px] text-sm font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2"
         >
-          {{ copiedNoteText ? '✅ Copied!' : '📋 Copy Note Text' }}
+          <svg
+            v-if="copiedNoteText"
+            class="w-[15px] h-[15px]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+          <svg
+            v-else
+            class="w-[15px] h-[15px]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+          </svg>
+          <span>{{ copiedNoteText ? 'Copied!' : 'Copy Note Text' }}</span>
         </button>
         <button
           @click="downloadImage"
           :disabled="shareBusy"
-          class="rounded-lg px-3 sm:px-4 py-2.5 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors"
-          :class="{ 'opacity-50 cursor-not-allowed': shareBusy }"
+          class="px-4 py-2 bg-[#111827]/90 border border-white/10 text-gray-300 hover:text-white hover:border-white/25 rounded-[10px] text-sm font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2"
         >
-          ⬇️ Download Image
+          <svg
+            class="w-[15px] h-[15px]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" x2="12" y1="15" y2="3" />
+          </svg>
+          <span>Download Image</span>
         </button>
         <button
           @click="copyImageLink"
           :disabled="shareBusy"
-          class="rounded-lg px-3 sm:px-4 py-2.5 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors"
-          :class="{ 'opacity-50 cursor-not-allowed': shareBusy }"
+          class="px-4 py-2 bg-[#111827]/90 border border-white/10 text-gray-300 hover:text-white hover:border-white/25 rounded-[10px] text-sm font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2"
         >
-          {{ copiedImageLink ? '✅ Link Copied!' : '🔗 Copy Image Link' }}
+          <svg
+            v-if="copiedImageLink"
+            class="w-[15px] h-[15px]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+          <svg
+            v-else
+            class="w-[15px] h-[15px]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9 17H7A5 5 0 0 1 7 7h2" />
+            <path d="M15 7h2a5 5 0 1 1 0 10h-2" />
+            <line x1="8" x2="16" y1="12" y2="12" />
+          </svg>
+          <span>{{ copiedImageLink ? 'Link Copied!' : 'Copy Image Link' }}</span>
         </button>
       </div>
+
       <label
-        class="mt-2 flex items-center justify-center gap-2 text-xs text-gray-400 cursor-pointer select-none"
+        class="flex items-center justify-center gap-2 text-xs text-gray-400 cursor-pointer select-none"
       >
-        <input v-model="shareIncludeImage" type="checkbox" class="accent-zombie-green" />
+        <input v-model="shareIncludeImage" type="checkbox" class="accent-green-600" />
         Include image link in note
       </label>
+
       <p
         v-if="!canPublishNotes"
-        class="mt-2 text-xs text-center text-gray-500"
+        class="text-xs text-center text-gray-400"
       >
-        Publishing needs a Nostr signer (NIP-07). Copy the note text to post
-        it yourself — tick "Include image link" and the card image attaches
+        Publishing needs a Nostr signer. Copy the note text to post it
+        yourself — tick "Include image link" and the card image attaches
         at the end.
       </p>
+
       <p
         v-if="shareStatus"
-        class="mt-2 text-xs text-center"
+        class="text-xs text-center"
         :class="shareStatusKind === 'error' ? 'text-red-400' : 'text-green-400'"
       >
         {{ shareStatus }}
       </p>
+
       <a
         v-if="publishedNoteId"
         :href="`https://jumble.social/notes/${publishedNoteId}`"
         target="_blank"
         rel="noopener noreferrer"
-        class="block mt-2 text-xs text-center text-zombie-green hover:text-green-300 underline"
+        class="block text-xs text-center text-green-400 hover:underline"
       >
         View your note ↗
       </a>
 
       <!-- Copyable deep link straight back to this exact check (the route
            auto-runs it on load) -->
-      <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-2">
+      <div class="flex items-center gap-2">
         <input
           :value="directLink"
           readonly
-          class="input flex-1 min-w-0 px-3 py-2 text-xs font-mono text-gray-400"
+          class="flex-1 min-w-0 px-3 py-2 bg-[#111827]/90 border border-white/15 rounded-[10px] text-gray-300 text-xs font-mono"
           @focus="$event.target.select()"
         />
         <button
           @click="copyDirectLink"
-          class="shrink-0 rounded-lg px-3 py-2 text-sm border border-gray-600 text-gray-300 hover:bg-gray-700/40 transition-colors whitespace-nowrap"
+          class="px-3 py-2 bg-[#111827]/90 border border-white/10 text-gray-300 hover:text-white hover:border-white/25 rounded-[10px] text-[13px] font-semibold transition-colors whitespace-nowrap flex items-center gap-1.5"
         >
-          {{ copiedDirectLink ? '✅ Copied!' : '🔗 Copy Link' }}
+          <svg
+            v-if="copiedDirectLink"
+            class="w-[14px] h-[14px]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+          <svg
+            v-else
+            class="w-[14px] h-[14px]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9 17H7A5 5 0 0 1 7 7h2" />
+            <path d="M15 7h2a5 5 0 1 1 0 10h-2" />
+            <line x1="8" x2="16" y1="12" y2="12" />
+          </svg>
+          <span>{{ copiedDirectLink ? 'Copied!' : 'Copy Link' }}</span>
         </button>
       </div>
 
-      <button
-        @click="reset"
-        class="btn-secondary w-full mt-4 text-sm"
-      >
-        Check another user
-      </button>
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <p v-if="result.relaysQueried" class="text-xs text-gray-400">
+          Checked {{ result.relaysQueried }}
+          {{ result.relaysQueried === 1 ? 'relay' : 'relays' }}.
+        </p>
+        <button
+          @click="reset"
+          class="ml-auto px-3.5 py-2 bg-[#111827]/90 border border-white/10 text-gray-300 hover:text-white hover:border-white/25 rounded-[10px] text-[13px] font-semibold transition-colors"
+        >
+          Check another user
+        </button>
+      </div>
     </div>
 
     <!-- Mutable-style review gate: the exact note, previewed before it can
@@ -207,35 +433,33 @@
       :preview-image-url="noteReview.previewImageUrl || ''"
       :posting="noteReview.posting"
       posting-label="Publishing…"
-      :footnote="shareIncludeImage ? 'The image uploads when you post.' : ''"
+      :footnote="shareIncludeImage ? 'Image uploads to Blossom on post.' : ''"
       :error="noteReview.error || ''"
       @back="closeNoteReview"
       @confirm="confirmShareNote"
     />
 
-    <!-- Off-screen share frame: the PVZ-branded outer shell that only exists
-         for the shared PNG (html2canvas can't capture display:none elements,
-         so it parks at -10000px). The visible result card above stays as-is;
-         at capture time the card is cloned into the verdict slot. Mirrors
+    <!-- Off-screen share frame: the opaque outer shell that only exists for
+         the shared PNG (html2canvas can't capture display:none elements, so it
+         parks at -10000px). The visible result card above stays as-is; at
+         capture time the card is cloned into the verdict slot. Mirrors
          #share-frame in public/zombiecheck.html. -->
     <div
       aria-hidden="true"
-      style="position: absolute; top: -10000px; left: -10000px; width: 540px;"
+      style="position: absolute; top: -10000px; left: -10000px; width: 560px;"
     >
       <div
         ref="shareFrameCard"
         class="rounded-3xl overflow-hidden"
-        style="border: 1px solid rgba(92, 219, 92, 0.22); background: radial-gradient(600px 420px at 12% 0%, rgba(92, 219, 92, 0.10), transparent 60%), radial-gradient(560px 400px at 100% 10%, rgba(142, 48, 235, 0.12), transparent 60%), linear-gradient(180deg, #0d1512 0%, #0a0f0c 100%);"
+        style="border: 1px solid rgba(255, 255, 255, 0.14); background: radial-gradient(600px 420px at 12% 0%, rgba(34, 197, 94, 0.10), transparent 60%), radial-gradient(560px 400px at 100% 10%, rgba(220, 38, 38, 0.08), transparent 60%), linear-gradient(180deg, #14161d 0%, #0e0f14 100%);"
       >
-        <div class="flex items-center justify-center gap-3 px-6 pt-8 pb-3">
-          <img ref="shareLogo" src="/logo.svg" alt="" class="w-12 h-12 flex-shrink-0" />
-          <!-- top: -17px — html2canvas places Creepster text ~17px below the
-               flex centerline (browser centers it correctly; measured from
-               the captured PNG). The frame is capture-only, so correct it. -->
-          <span
-            class="font-horror text-zombie-green text-3xl leading-none"
-            style="position: relative; top: -17px; text-shadow: 0 0 28px rgba(92, 219, 92, 0.35), 0 2px 12px rgba(0, 0, 0, 0.6); letter-spacing: 0.01em;"
-          >Plebs vs. Zombies</span>
+        <div class="flex items-center justify-center px-8 pt-6 pb-2">
+          <img
+            ref="shareWordmark"
+            src="/zombie_check_wordmark.svg"
+            alt="Zombie Check"
+            class="w-[340px] max-w-full"
+          />
         </div>
         <div ref="shareVerdict" class="px-7 py-3"></div>
         <div class="px-8 pt-6 pb-8 text-center">
@@ -262,73 +486,47 @@ import { buildShareNote } from '../lib/sharing/noteText';
 import ProfileSearchInput from './ProfileSearchInput.vue';
 import NoteReviewModal from './NoteReviewModal.vue';
 
-// U+1FAC0 (anatomical heart) arrived in Emoji 13.0 (2020). Every other emoji
-// here predates 2017, so on a platform whose emoji font stopped before 13.0 —
-// notably Windows 10, which never got it — the "Alive!" verdict renders as a
-// blank box while everything around it is fine. Since that's the most common
-// verdict, detect the gap once and swap in an SVG only for those users; anyone
-// whose system has the glyph keeps their own native artwork.
-let heartGlyphSupported = null;
-
-function supportsAnatomicalHeart() {
-  if (heartGlyphSupported !== null) return heartGlyphSupported;
-  try {
-    const ctx = document.createElement('canvas').getContext('2d');
-    if (!ctx) return (heartGlyphSupported = false);
-    ctx.font = '32px sans-serif';
-    const heart = ctx.measureText('\u{1FAC0}').width;
-    const missing = ctx.measureText('￿').width; // permanently unassigned
-    const present = ctx.measureText('\u{1F480}').width; // skull, Emoji 1.0
-    // A glyph the font lacks collapses to the same notdef box as U+FFFF;
-    // a real emoji matches the advance width of other emoji.
-    heartGlyphSupported = heart !== missing && heart === present;
-  } catch (_) {
-    heartGlyphSupported = false; // fall back to the SVG, which always renders
-  }
-  return heartGlyphSupported;
-}
-
-// Backgrounds are a colored tint fading into an opaque dark base, rather
-// than a plain low-opacity tint alone — the result card is designed to be
-// screenshotted, so it needs to look complete on its own regardless of
-// whatever's showing through from the page behind it.
+// Verdict artwork and colors, matching Mutable's Zombie Check.
+// The "Alive!" heart is rendered unconditionally with the Noto anatomical
+// heart SVG (/heart-anatomical.svg) so every platform sees identical artwork
+// instead of betting on the OS emoji font (Windows 10 never got Emoji 13.0).
 const CATEGORY_DISPLAY = {
   active: {
     emoji: '🫀',
-    iconFallback: '/heart-anatomical.svg',
+    icon: '/heart-anatomical.svg',
     label: 'Alive!',
-    borderClass: 'border-zombie-green bg-gradient-to-br from-green-900/40 to-zombie-dark',
-    textClass: 'text-zombie-green',
+    borderClass: 'border-green-500/40 bg-green-500/10',
+    textClass: 'text-green-400',
     beat: true,
   },
   infected: {
     emoji: '💛',
     label: 'Possible Infection',
-    borderClass: 'border-yellow-500/50 bg-gradient-to-br from-yellow-900/40 to-zombie-dark',
+    borderClass: 'border-yellow-500/50 bg-yellow-500/10',
     textClass: 'text-yellow-300',
   },
   fresh: {
     emoji: '⚰️',
     label: 'Fresh Zombie',
-    borderClass: 'border-yellow-600/50 bg-gradient-to-br from-yellow-900/40 to-zombie-dark',
+    borderClass: 'border-yellow-600/50 bg-yellow-500/10',
     textClass: 'text-yellow-400',
   },
   rotting: {
     emoji: '🪦',
     label: 'Rotting Zombie',
-    borderClass: 'border-orange-600/50 bg-gradient-to-br from-orange-900/40 to-zombie-dark',
+    borderClass: 'border-orange-600/50 bg-orange-500/10',
     textClass: 'text-orange-400',
   },
   ancient: {
     emoji: '💀',
     label: 'Ancient Zombie',
-    borderClass: 'border-red-700/50 bg-gradient-to-br from-red-900/40 to-zombie-dark',
+    borderClass: 'border-red-700/50 bg-red-500/10',
     textClass: 'text-red-400',
   },
   burned: {
     emoji: '🔥',
     label: 'Burned',
-    borderClass: 'border-gray-600 bg-gradient-to-br from-gray-800/60 to-zombie-dark',
+    borderClass: 'border-gray-500/50 bg-gray-500/10',
     textClass: 'text-gray-300',
   },
 };
@@ -337,23 +535,57 @@ const CATEGORY_DISPLAY = {
 // above — an account marked deleted and then reactivated still lands
 // outside the 'burned' bucket, so without this it would show no trace of
 // the deletion request ever having happened.
-// Weight tracks how actionable each state is: a clean result is no more
-// important than the "Last activity" line above it, so it stays at the
-// same quiet weight — only the two states worth acting on get bumped up.
 const DELETION_STATUS_STYLE = {
-  current: { icon: '⚠️', textClass: 'text-red-400 font-medium' },
-  past: { icon: '🩹', textClass: 'text-yellow-400 font-medium' },
-  none: { icon: '✅', textClass: 'text-gray-200 font-medium' },
+  current: { icon: '⚠️', textClass: 'text-gray-300' },
+  past: { icon: '🩹', textClass: 'text-gray-300' },
+  none: { icon: '✅', textClass: 'text-gray-300' },
 };
 
 // html2canvas re-fetches every image itself and silently drops any that
-// fail — a flaky same-origin re-fetch of /logo.svg cost captured PNGs their
-// header zombie face. Fetch it once as a data URL and keep it, so the
-// capture never depends on a second network round-trip.
-let logoDataUrl = null;
+// fail — a flaky same-origin re-fetch of an SVG cost captured PNGs their
+// header art or byline logo. Fetch each SVG once as a data URL (and
+// rasterize large SVGs to PNG via the browser's native renderer when
+// needed) so the capture never depends on a second network round-trip.
+const svgAssetCache = new Map();
 async function sameOriginSvgDataUrl(path) {
-  const svg = await (await fetch(path)).text();
-  return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+  const cached = svgAssetCache.get(path);
+  if (cached) return cached;
+  try {
+    const svg = await (await fetch(path)).text();
+    const dataUrl =
+      'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+    svgAssetCache.set(path, dataUrl);
+    return dataUrl;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function svgToPngDataUrl(svgDataUrl, height) {
+  const img = new Image();
+  img.src = svgDataUrl;
+  await img.decode();
+  const ratio = (img.naturalWidth || 1) / (img.naturalHeight || 1);
+  const canvas = document.createElement('canvas');
+  canvas.height = height;
+  canvas.width = Math.round(height * ratio);
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/png');
+}
+
+async function sameOriginRasterDataUrl(path, height) {
+  const key = `${path}@${height}`;
+  const cached = svgAssetCache.get(key);
+  if (cached) return cached;
+  const svgUrl = await sameOriginSvgDataUrl(path);
+  if (!svgUrl) return null;
+  try {
+    const pngUrl = await svgToPngDataUrl(svgUrl, height);
+    svgAssetCache.set(key, pngUrl);
+    return pngUrl;
+  } catch (_) {
+    return svgUrl;
+  }
 }
 
 // 268-byte fallback avatar, inlined — same failure class as the logo, and
@@ -416,6 +648,7 @@ export default {
       copiedNoteText: false,
       copiedDirectLink: false,
       uploadedImageUrl: null,
+      shareBlob: null,
       copiedImageLink: false,
       publishedNoteId: null,
     };
@@ -429,6 +662,15 @@ export default {
         (nostrService.signingMethod === 'nip07' &&
           typeof window.nostr !== 'undefined')
       );
+    },
+    signedInNpub() {
+      const pk = nostrService.publicKey;
+      if (!pk) return '';
+      try {
+        return nip19.npubEncode(pk);
+      } catch (_) {
+        return '';
+      }
     },
     directLink() {
       const npub = this.result?.profile?.npub;
@@ -454,6 +696,13 @@ export default {
     }
   },
   methods: {
+    checkMe() {
+      if (!this.signedInNpub || this.checking) return;
+      this.selectedProfile = null;
+      this.inputValue = this.signedInNpub;
+      this.$refs.searchInput?.setValue(this.signedInNpub);
+      this.check();
+    },
     onInputChanged(value) {
       this.inputValue = value;
       // Clear stale dropdown selection whenever the user edits or pastes a
@@ -611,7 +860,17 @@ export default {
           display_name: meta.display_name || profile.display_name,
         };
 
-        this.result = this.buildResult(category, info, displayProfile, meta);
+        const relaysQueried = Array.isArray(activity.relaysQueried)
+          ? activity.relaysQueried.length
+          : 0;
+
+        this.result = this.buildResult(
+          category,
+          info,
+          displayProfile,
+          meta,
+          relaysQueried,
+        );
       } catch (e) {
         console.error('Zombie Check failed:', e);
         this.error = e?.message || 'Failed to check this user. Try again.';
@@ -620,7 +879,7 @@ export default {
         this.progress = '';
       }
     },
-    buildResult(category, info, profile, meta = {}) {
+    buildResult(category, info, profile, meta = {}, relaysQueried = 0) {
       const days = info.daysSinceActivity;
 
       // Display-only refinement: the core classifier (used by the hunt) lumps
@@ -654,11 +913,7 @@ export default {
 
       return {
         ...display,
-        // Only set when this platform can't render the emoji itself.
-        iconSrc:
-          display.iconFallback && !supportsAnatomicalHeart()
-            ? display.iconFallback
-            : null,
+        iconSrc: display.icon || null,
         detail,
         deletionStatus: this.buildDeletionStatus(meta),
         profile,
@@ -666,6 +921,7 @@ export default {
         lastSeenDate: info.lastActivity
           ? format(new Date(info.lastActivity * 1000), 'PP')
           : null,
+        relaysQueried,
       };
     },
     buildDeletionStatus(meta) {
@@ -721,26 +977,31 @@ export default {
       this.copiedNoteText = false;
       this.copiedDirectLink = false;
       this.uploadedImageUrl = null;
+      this.shareBlob = null;
       this.copiedImageLink = false;
       this.publishedNoteId = null;
     },
-    // The shared PNG is built in the off-screen PVZ-branded frame (see the
-    // shareFrameCard markup in the template), not captured from the live
-    // card directly. The clone gets fixed up for capture-hostile styling:
-    // `truncate` (overflow:hidden) clips text bottoms in html2canvas output,
-    // and the in-card brand watermark is redundant under the frame's header.
+    // The shared PNG is captured from an off-screen frame with its own opaque
+    // background (html2canvas can't capture display:none elements, so it parks
+    // at -10000px). The visible card is cloned into the verdict slot —
+    // capture-hostile styling is fixed up on the clone: `truncate`
+    // (overflow:hidden) clips text bottoms in html2canvas output, and the
+    // byline logo is nudged down onto html2canvas's drawn text baseline.
     prepareCardClone() {
       const clone = this.$refs.resultCard.cloneNode(true);
       clone.removeAttribute('id');
       clone.classList.remove('mt-6');
       clone.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
-      const watermark = clone.querySelector('.border-t');
-      if (watermark) watermark.remove();
       clone.querySelectorAll('.truncate').forEach((n) => {
         n.classList.remove('truncate');
         n.style.overflow = 'visible';
         n.style.whiteSpace = 'normal';
         n.style.overflowWrap = 'anywhere';
+      });
+      const byline = clone.querySelector('.border-t');
+      byline?.querySelectorAll('img').forEach((img) => {
+        img.style.position = 'relative';
+        img.style.top = '0.5em';
       });
       return clone;
     },
@@ -748,13 +1009,15 @@ export default {
       if (!this.$refs.resultCard) {
         throw new Error('Result card is not rendered.');
       }
-      // Inline the header logo as a data URL (see sameOriginSvgDataUrl).
-      // Best-effort: if even this fetch fails, keep the original src.
-      const frameLogo = this.$refs.shareLogo;
-      if (frameLogo && !logoDataUrl) {
-        try { logoDataUrl = await sameOriginSvgDataUrl('/logo.svg'); } catch (_) {}
+      // Inline every SVG as a rasterized PNG/data URL so html2canvas never
+      // drops them on a second network round-trip.
+      const frameWordmark = this.$refs.shareWordmark;
+      if (frameWordmark) {
+        const wordmark = await sameOriginRasterDataUrl('/zombie_check_wordmark.svg', 160);
+        if (wordmark) frameWordmark.src = wordmark;
       }
-      if (frameLogo && logoDataUrl) frameLogo.src = logoDataUrl;
+      const pvzLogo = await sameOriginRasterDataUrl('/logo.svg', 64);
+      const heartSvg = await sameOriginRasterDataUrl('/heart-anatomical.svg', 128);
       const verdictSlot = this.$refs.shareVerdict;
       verdictSlot.innerHTML = '';
       const clone = this.prepareCardClone();
@@ -763,8 +1026,16 @@ export default {
       // with no useful error. Falls back to the inlined default avatar.
       const picture = this.result.profile.picture;
       const proxied = picture ? await loadImageAsBase64(picture) : null;
-      const avatarImg = clone.querySelector('img');
-      if (avatarImg) avatarImg.src = proxied || DEFAULT_AVATAR_DATA_URL;
+      clone.querySelectorAll('img').forEach((img) => {
+        const src = img.getAttribute('src') || '';
+        if (src.includes('logo.svg') && pvzLogo) {
+          img.src = pvzLogo;
+        } else if (src.includes('heart-anatomical.svg') && heartSvg) {
+          img.src = heartSvg;
+        } else if (!src.startsWith('data:')) {
+          img.src = proxied || DEFAULT_AVATAR_DATA_URL;
+        }
+      });
       verdictSlot.appendChild(clone);
       // Let the avatar decode and layout settle before rasterizing.
       await this.$nextTick();
@@ -777,9 +1048,15 @@ export default {
       });
       return await canvasToBlob(canvas);
     },
+    async getShareBlob() {
+      if (!this.shareBlob) {
+        this.shareBlob = await this.captureResultCard();
+      }
+      return this.shareBlob;
+    },
     async ensureShareImage() {
       if (this.uploadedImageUrl) return this.uploadedImageUrl;
-      const blob = await this.captureResultCard();
+      const blob = await this.getShareBlob();
       const filename = `zombie-check-${(this.result.profile.npub || 'result').slice(0, 20)}.png`;
       // Sign the BUD-01 upload auth with the user's identity when one is
       // ready; otherwise upload anonymously with a throwaway key — either
@@ -800,11 +1077,11 @@ export default {
       // open the modal. Nothing is signed here — the image upload and the
       // publish happen only when the user confirms.
       this.shareBusy = true;
-      this.shareStatus = 'Rendering preview…';
+      this.shareStatus = this.shareIncludeImage ? 'Rendering preview…' : '';
       this.shareStatusKind = null;
       this.publishedNoteId = null;
       try {
-        const blob = await this.captureResultCard();
+        const blob = this.shareIncludeImage ? await this.getShareBlob() : null;
         const { content, tags } = buildShareNote(this.result, { imageUrl: null });
         this.noteReview = {
           show: true,
@@ -812,7 +1089,7 @@ export default {
           error: null,
           content,
           tags,
-          previewImageUrl: URL.createObjectURL(blob),
+          previewImageUrl: blob ? URL.createObjectURL(blob) : null,
           subjectNpub: this.result.profile?.npub || '',
           subjectName: this.result.displayName || this.result.profile?.name || 'Anonymous',
         };
@@ -911,7 +1188,7 @@ export default {
       this.shareStatus = 'Rendering image…';
       this.shareStatusKind = null;
       try {
-        const blob = await this.captureResultCard();
+        const blob = await this.getShareBlob();
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.download = `zombie-check-${(this.result.profile.npub || 'result').slice(0, 20)}.png`;
