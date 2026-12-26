@@ -66,7 +66,7 @@ describe("injectPreviewTags", () => {
     expect(out.match(/Is N a zombie\?/g)).toHaveLength(3);
     expect(out.match(/Check whether N is a zombie/g)).toHaveLength(3);
     // The static PNG is fully replaced by the per-user og route.
-    expect(out).not.toContain("zombiecheck-social-share.png");
+    expect(out).not.toContain("zombie_check_social_card.png");
     expect(out.match(new RegExp(OG_IMAGE_BASE.replace(/[/?]/g, "\\$&") + `\\?npub=${NPUB}`, "g"))).toHaveLength(2);
     expect(out.match(/og:image:alt/)).toHaveLength(1);
     expect(out.match(/twitter:image:alt/)).toHaveLength(1);

@@ -1,10 +1,10 @@
-// Renders the personalized zombiecheck link-preview card as a 1200×675 PNG —
+// Renders the personalized zombiecheck link-preview card as a 1200×630 PNG —
 // the og:image behind /zombiecheck?npub=… deep links (see
 // zombiecheck-preview.js, which injects this URL into the page's meta tags).
-// Mirrors the static zombiecheck-social-share.png, with the checked user's
-// avatar, name and npub added when their profile resolves; anything that
-// fails falls back to redirecting to the static PNG, so a crawler never sees
-// a broken image.
+// Mirrors the static zombie_check_social_card.png palette and wordmark, with
+// the checked user's avatar, name and npub added when their profile resolves;
+// anything that fails falls back to redirecting to the static PNG, so a
+// crawler never sees a broken image.
 
 import { ImageResponse } from '@vercel/og';
 import {
@@ -15,7 +15,8 @@ import {
 
 export const config = { runtime: 'edge' };
 
-const STATIC_PNG_PATH = '/zombiecheck-social-share.png';
+const STATIC_PNG_PATH = '/zombie_check_social_card.png';
+const WORDMARK_SVG_PATH = '/zombie_check_wordmark.svg';
 const PNG_HEADERS = {
   'content-type': 'image/png',
   // Names and avatars change rarely; the query string (npub) is the cache key.
@@ -30,6 +31,37 @@ function redirectToStatic(request) {
       'cache-control': 'public, s-maxage=86400',
     },
   });
+}
+
+// ----- Wordmark SVG --------------------------------------------------------
+// Fetched from this same deployment and cached per isolate as a base64 SVG
+// data URL so Satori can render the exact ZOMBIE [hand] CHECK wordmark used
+// on zombie_check_social_card.png. Falls back gracefully to text if unavailable.
+let wordmarkPromise = null;
+
+function bytesToBase64(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function getWordmark(requestUrl) {
+  if (!wordmarkPromise) {
+    wordmarkPromise = (async () => {
+      const resp = await fetch(new URL(WORDMARK_SVG_PATH, requestUrl), {
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!resp.ok) throw new Error(`wordmark fetch failed (${resp.status})`);
+      const bytes = new Uint8Array(await resp.arrayBuffer());
+      return `data:image/svg+xml;base64,${bytesToBase64(bytes)}`;
+    })().catch(() => {
+      wordmarkPromise = null;
+      return null;
+    });
+  }
+  return wordmarkPromise;
 }
 
 // ----- Fonts ---------------------------------------------------------------
@@ -109,53 +141,60 @@ async function loadAvatar(picture) {
     if (!resp.ok) return DEFAULT_AVATAR;
     const bytes = new Uint8Array(await resp.arrayBuffer());
     if (bytes.byteLength < 64) return DEFAULT_AVATAR;
-    let binary = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    }
-    return `data:image/jpeg;base64,${btoa(binary)}`;
+    return `data:image/jpeg;base64,${bytesToBase64(bytes)}`;
   } catch (_) {
     return DEFAULT_AVATAR;
   }
 }
 
 // ----- Card layout -----------------------------------------------------------
-// Mirrors the static share PNG: emoji mark, Creepster title in zombie green,
-// gray body line, "Part of Plebs vs. Zombies" footer — plus the identity row
-// (avatar / name / npub) that the static one can't have. Satori renders plain
-// { type, props } objects (no JSX in this repo), and wants flex on every
-// container with multiple children.
-function buildCard({ profile, npub, avatar }) {
+// Mirrors zombie_check_social_card.png's dark slate gradient and green
+// ZOMBIE [hand] CHECK wordmark — plus the identity row (avatar / name / npub)
+// that the static card can't have. Satori renders plain { type, props }
+// objects (no JSX in this repo), and wants flex on every container with
+// multiple children.
+function buildCard({ profile, npub, avatar, wordmark }) {
   const name = (profile?.display_name || profile?.name || '').trim();
   const shownName = name.length > 26 ? name.slice(0, 25).trimEnd() + '…' : name;
   const npubText = npub || '';
   const shortNpub = npubText.length > 20 ? `${npubText.slice(0, 12)}…${npubText.slice(-6)}` : npubText;
 
-  const children = [
-    { type: 'div', props: { style: { fontSize: '64px', lineHeight: '1', marginBottom: '24px' }, children: '🧟‍♀️☑️' } },
-    {
-      type: 'div',
-      props: {
-        style: {
-          fontFamily: 'Creepster', fontSize: '96px', lineHeight: '1.05', color: '#5cdb5c',
-          letterSpacing: '2px', textShadow: '0 0 28px rgba(92, 219, 92, 0.4)', marginBottom: '28px',
+  const children = wordmark
+    ? [
+        {
+          type: 'img',
+          props: {
+            src: wordmark,
+            width: 560,
+            height: 120,
+            style: { marginBottom: '34px' },
+          },
         },
-        children: 'Zombie Check',
-      },
-    },
-  ];
+      ]
+    : [
+        {
+          type: 'div',
+          props: {
+            style: {
+              fontFamily: 'Creepster', fontSize: '92px', lineHeight: '1.05', color: '#5cdb5c',
+              letterSpacing: '2px', textShadow: '0 0 28px rgba(92, 219, 92, 0.4)', marginBottom: '28px',
+            },
+            children: 'Zombie Check',
+          },
+        },
+      ];
 
   if (profile) {
     children.push({
       type: 'div',
       props: {
-        style: { display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '28px', marginBottom: '24px' },
+        style: { display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '28px', marginBottom: '28px' },
         children: [
           {
             type: 'img',
             props: {
               src: avatar,
-              width: 148, height: 148,
+              width: 144, height: 144,
               style: { borderRadius: '9999px', objectFit: 'cover', border: '2px solid rgba(255,255,255,0.18)' },
             },
           },
@@ -167,7 +206,7 @@ function buildCard({ profile, npub, avatar }) {
                 {
                   type: 'div',
                   props: {
-                    style: { fontFamily: 'Geist', fontWeight: 700, fontSize: shownName ? '54px' : '40px', lineHeight: '1.1', color: '#ffffff' },
+                    style: { fontFamily: 'Geist', fontWeight: 700, fontSize: shownName ? '52px' : '40px', lineHeight: '1.1', color: '#ffffff' },
                     children: shownName || shortNpub,
                   },
                 },
@@ -175,7 +214,7 @@ function buildCard({ profile, npub, avatar }) {
                   ? [{
                       type: 'div',
                       props: {
-                        style: { fontFamily: 'Geist', fontSize: '27px', lineHeight: '1', color: '#9ca3af' },
+                        style: { fontFamily: 'Geist', fontSize: '26px', lineHeight: '1', color: '#9ca3af' },
                         children: shortNpub,
                       },
                     }]
@@ -192,7 +231,7 @@ function buildCard({ profile, npub, avatar }) {
     type: 'div',
     props: {
       style: {
-        fontFamily: 'Geist', fontWeight: 600, fontSize: '40px', lineHeight: 1.35,
+        fontFamily: 'Geist', fontWeight: 600, fontSize: '38px', lineHeight: 1.35,
         color: '#d1d5db', textAlign: 'center', maxWidth: '1000px',
       },
       children: profile
@@ -204,16 +243,16 @@ function buildCard({ profile, npub, avatar }) {
   children.push({
     type: 'div',
     props: {
-      style: { display: 'flex', flexDirection: 'row', alignItems: 'baseline', gap: '12px', marginTop: '36px' },
+      style: { display: 'flex', flexDirection: 'row', alignItems: 'baseline', gap: '12px', marginTop: '34px' },
       children: [
         {
           type: 'div',
-          props: { style: { fontFamily: 'Geist', fontSize: '30px', color: '#9ca3af' }, children: 'Part of' },
+          props: { style: { fontFamily: 'Geist', fontSize: '28px', color: '#9ca3af' }, children: 'Part of' },
         },
         {
           type: 'div',
           props: {
-            style: { fontFamily: 'Creepster', fontSize: '38px', color: '#5cdb5c', letterSpacing: '1px' },
+            style: { fontFamily: 'Creepster', fontSize: '36px', color: '#5cdb5c', letterSpacing: '1px' },
             children: 'Plebs vs. Zombies',
           },
         },
@@ -225,9 +264,9 @@ function buildCard({ profile, npub, avatar }) {
     type: 'div',
     props: {
       style: {
-        width: '1200px', height: '675px',
+        width: '1200px', height: '630px',
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        background: 'linear-gradient(180deg, #1c2030 0%, #14172a 100%)',
+        background: 'linear-gradient(180deg, #111827 0%, #0b101c 100%)',
         color: '#e5e7eb',
       },
       children,
@@ -249,11 +288,15 @@ export default async function handler(request) {
 
     const profile = await fetchSharedProfile(hex, new URL(request.url).origin);
     const npub = canonicalNpub(hex);
-    const [fonts, avatar] = await Promise.all([getFonts(), loadAvatar(profile?.picture)]);
+    const [fonts, avatar, wordmark] = await Promise.all([
+      getFonts(),
+      loadAvatar(profile?.picture),
+      getWordmark(request.url),
+    ]);
 
-    const image = new ImageResponse(buildCard({ profile, npub, avatar }), {
+    const image = new ImageResponse(buildCard({ profile, npub, avatar, wordmark }), {
       width: 1200,
-      height: 675,
+      height: 630,
       fonts,
       emoji: 'twemoji',
     });
