@@ -171,8 +171,9 @@ describe("Zombie Check Mutable-parity redesign", () => {
     ["ZombieCheck.vue", vueSrc],
     ["public/zombiecheck.html", htmlSrc],
   ]) {
-    it(`${label} uses Mutable's 560px dark share frame with the wordmark and PVZ footer`, () => {
-      expect(src).toContain("width: 560px");
+    it(`${label} uses the 540x540 (1080x1080 @ 2x) dark share frame with the wordmark and PVZ footer`, () => {
+      expect(src).toContain("width: 540px");
+      expect(src).toContain("height: 540px");
       expect(src).toContain("/zombie_check_wordmark.svg");
       expect(src).toContain("#14161d 0%, #0e0f14 100%");
       expect(src).toContain("plebsvszombies.cc/zombiecheck");

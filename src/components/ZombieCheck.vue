@@ -446,23 +446,23 @@
          #share-frame in public/zombiecheck.html. -->
     <div
       aria-hidden="true"
-      style="position: absolute; top: -10000px; left: -10000px; width: 560px;"
+      style="position: absolute; top: -10000px; left: -10000px; width: 540px;"
     >
       <div
         ref="shareFrameCard"
-        class="rounded-3xl overflow-hidden"
-        style="border: 1px solid rgba(255, 255, 255, 0.14); background: radial-gradient(600px 420px at 12% 0%, rgba(34, 197, 94, 0.10), transparent 60%), radial-gradient(560px 400px at 100% 10%, rgba(220, 38, 38, 0.08), transparent 60%), linear-gradient(180deg, #14161d 0%, #0e0f14 100%);"
+        class="rounded-3xl overflow-hidden flex flex-col justify-between"
+        style="width: 540px; height: 540px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.14); background: radial-gradient(600px 420px at 12% 0%, rgba(34, 197, 94, 0.10), transparent 60%), radial-gradient(560px 400px at 100% 10%, rgba(220, 38, 38, 0.08), transparent 60%), linear-gradient(180deg, #14161d 0%, #0e0f14 100%);"
       >
-        <div class="flex items-center justify-center px-8 pt-6 pb-2">
+        <div class="flex items-center justify-center px-8 pt-6 pb-1">
           <img
             ref="shareWordmark"
             src="/zombie_check_wordmark.svg"
             alt="Zombie Check"
-            class="w-[340px] max-w-full"
+            class="w-[320px] max-w-full"
           />
         </div>
-        <div ref="shareVerdict" class="px-7 py-3"></div>
-        <div class="px-8 pt-6 pb-8 text-center">
+        <div ref="shareVerdict" class="flex-1 flex flex-col justify-center px-6 py-2"></div>
+        <div class="px-8 pt-1 pb-6 text-center">
           <span class="text-sm text-gray-500 font-mono">plebsvszombies.cc/zombiecheck</span>
         </div>
       </div>
@@ -1041,6 +1041,8 @@ export default {
       await this.$nextTick();
       await new Promise((resolve) => setTimeout(resolve, 100));
       const canvas = await html2canvas(this.$refs.shareFrameCard, {
+        width: 540,
+        height: 540,
         scale: 2,
         useCORS: true,
         backgroundColor: null,

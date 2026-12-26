@@ -579,16 +579,16 @@ Classification bands mirror the in-app ZombieCheck.vue component:
        parks at -10000px). The visible result card above stays as-is; at
        capture time the card is cloned into #sf-verdict. Mirrors
        src/components/ZombieCheck.vue. -->
-  <div id="share-frame" aria-hidden="true" style="position: absolute; top: -10000px; left: -10000px; width: 560px;">
-    <div id="share-frame-card" class="rounded-3xl overflow-hidden" style="border: 1px solid rgba(255, 255, 255, 0.14); background:
+  <div id="share-frame" aria-hidden="true" style="position: absolute; top: -10000px; left: -10000px; width: 540px;">
+    <div id="share-frame-card" class="rounded-3xl overflow-hidden flex flex-col justify-between" style="width: 540px; height: 540px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.14); background:
       radial-gradient(600px 420px at 12% 0%, rgba(34, 197, 94, 0.10), transparent 60%),
       radial-gradient(560px 400px at 100% 10%, rgba(220, 38, 38, 0.08), transparent 60%),
       linear-gradient(180deg, #14161d 0%, #0e0f14 100%);">
-      <div class="flex items-center justify-center px-8 pt-6 pb-2">
-        <img id="sf-wordmark" src="/zombie_check_wordmark.svg" alt="Zombie Check" class="w-[340px] max-w-full" />
+      <div class="flex items-center justify-center px-8 pt-6 pb-1">
+        <img id="sf-wordmark" src="/zombie_check_wordmark.svg" alt="Zombie Check" class="w-[320px] max-w-full" />
       </div>
-      <div id="sf-verdict" class="px-7 py-3"></div>
-      <div class="px-8 pt-6 pb-8 text-center">
+      <div id="sf-verdict" class="flex-1 flex flex-col justify-center px-6 py-2"></div>
+      <div class="px-8 pt-1 pb-6 text-center">
         <span class="text-sm text-gray-500 font-mono">plebsvszombies.cc/zombiecheck</span>
       </div>
     </div>
@@ -1765,6 +1765,8 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       // Let the avatar decode and layout settle before rasterizing.
       await new Promise((resolve) => setTimeout(resolve, 100));
       const canvas = await html2canvas(frameCard, {
+        width: 540,
+        height: 540,
         scale: 2,
         useCORS: true,
         backgroundColor: null,
