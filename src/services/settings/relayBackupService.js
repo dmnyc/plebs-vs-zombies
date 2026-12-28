@@ -186,9 +186,13 @@ class RelayBackupService {
   /**
    * Restore settings from a backup
    * @param {string} dTag - D-tag of the backup to restore
+   * @param {Object} options
+   * @param {boolean} options.publishFollowList - Replace the live follow list
+   *   with the backup's. Only pass true when the user confirmed it: the backup
+   *   may be months old. Otherwise the list is only saved as a local backup.
    * @returns {Promise<Object>} Restore result
    */
-  async restoreBackup(dTag) {
+  async restoreBackup(dTag, { publishFollowList = false } = {}) {
     try {
       console.log(`[RelayBackupService] Restoring backup: ${dTag}`);
 
@@ -323,7 +327,7 @@ class RelayBackupService {
       }
 
       // Follow List
-      if (followListData) {
+      if (followListData && publishFollowList) {
         try {
           console.log(`[RelayBackupService] Restoring follow list with ${followListData.followCount} follows...`);
           const restoreResult = await backupService.applyImportedFollowList(followListData);
@@ -343,16 +347,16 @@ class RelayBackupService {
 
       console.log(`[RelayBackupService] Restore complete: ${results.restored.length} services restored, ${results.failed.length} failed`);
 
-      // Save restored follow list as a local backup for the Backups tab
-      if (followListData && results.followListRestored) {
+      // Save the follow list as a local backup for the Backups tab, where the
+      // user can restore it if they want it
+      if (followListData && (results.followListRestored || !publishFollowList)) {
         try {
           await backupService.storeBackup({
             ...followListData,
             id: followListData.id || `restored-${Date.now()}`,
-            notes: `Restored from relay backup (${new Date(backup.timestamp * 1000).toLocaleString()})`,
+            notes: `${publishFollowList ? 'Restored' : 'Copied'} from relay backup (${new Date(backup.timestamp * 1000).toLocaleString()})`,
             createdAt: followListData.timestamp || Date.now(),
-            isRestored: true,
-            restoredAt: Date.now()
+            ...(publishFollowList && { isRestored: true, restoredAt: Date.now() })
           });
         } catch (error) {
           console.warn('[RelayBackupService] Failed to save to local backups:', error);
