@@ -65,7 +65,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
   <!-- Google Fonts - matching main app -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Geist:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
 
   <!-- Tailwind CSS CDN for quick styling -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -84,6 +84,8 @@ Classification bands mirror the in-app ZombieCheck.vue component:
           fontFamily: {
             'horror': ['"Creepster"', 'sans-serif'],
             'main': ['"Geist"', 'sans-serif'],
+            'inter': ['"Inter"', 'sans-serif'],
+            'display': ['"Montserrat"', 'sans-serif'],
           }
         }
       }
@@ -319,7 +321,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       <!-- Self-contained verdict card matching Mutable's Zombie Check (without
            the Mutable logo in the bottom byline). Mirrors
            src/components/ZombieCheck.vue. -->
-      <div id="result" class="mt-5 rounded-xl border-2 p-6 hidden">
+      <div id="result" class="mt-5 rounded-xl border-2 p-6 font-inter hidden">
         <div class="flex items-center gap-4">
           <img id="r-avatar" src="/default-avatar.svg" alt="" class="w-12 h-12 rounded-full object-cover bg-white/10 flex-none" />
           <div class="min-w-0">
@@ -329,7 +331,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
         </div>
         <div class="text-center py-4">
           <div id="r-emoji" class="text-5xl leading-none"></div>
-          <p id="r-label" class="font-bold text-2xl mt-2"></p>
+          <p id="r-label" class="font-display font-bold text-2xl mt-2"></p>
           <p id="r-detail" class="text-sm font-medium text-gray-50 mt-2"></p>
           <p id="r-lastseen" class="text-xs text-gray-400 mt-1"></p>
           <p id="r-deletion" class="text-xs mt-2 text-gray-300"></p>
@@ -580,7 +582,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
        capture time the card is cloned into #sf-verdict. Mirrors
        src/components/ZombieCheck.vue. -->
   <div id="share-frame" aria-hidden="true" style="position: absolute; top: -10000px; left: -10000px; width: 540px;">
-    <div id="share-frame-card" class="rounded-3xl overflow-hidden flex flex-col justify-between" style="width: 540px; height: 540px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.14); background:
+    <div id="share-frame-card" class="rounded-3xl overflow-hidden flex flex-col justify-between font-inter" style="width: 540px; height: 540px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.14); background:
       radial-gradient(600px 420px at 12% 0%, rgba(34, 197, 94, 0.10), transparent 60%),
       radial-gradient(560px 400px at 100% 10%, rgba(220, 38, 38, 0.08), transparent 60%),
       linear-gradient(180deg, #14161d 0%, #0e0f14 100%);">
@@ -1497,7 +1499,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       }
     }
 
-    const RESULT_BASE_CLASSES = 'mt-5 rounded-xl border-2 p-6';
+    const RESULT_BASE_CLASSES = 'mt-5 rounded-xl border-2 p-6 font-inter';
 
     // What the share flow needs from the most recent render. Cleared per
     // check(); uploadedImageUrl and shareBlob cache the capture & Blossom URL
@@ -1531,7 +1533,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
 
       const style = CATEGORY_STYLE[verdict.key] || CATEGORY_STYLE.ancient;
       els.rlabel.textContent = verdict.label;
-      els.rlabel.className = `font-bold text-2xl mt-2 ${style.textClass}`;
+      els.rlabel.className = `font-display font-bold text-2xl mt-2 ${style.textClass}`;
       els.detail.textContent = verdict.detail;
       els.lastseen.textContent = newest
         ? `Last activity: ${new Date(newest.created_at * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`
@@ -1762,7 +1764,10 @@ Classification bands mirror the in-app ZombieCheck.vue component:
         }
       });
       verdictSlot.appendChild(clone);
-      // Let the avatar decode and layout settle before rasterizing.
+      // Let fonts, avatar decode, and layout settle before rasterizing.
+      if (document.fonts && document.fonts.ready) {
+        try { await document.fonts.ready; } catch (_) {}
+      }
       await new Promise((resolve) => setTimeout(resolve, 100));
       const canvas = await html2canvas(frameCard, {
         width: 540,

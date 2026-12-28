@@ -133,7 +133,7 @@
     <div v-if="result" class="mt-5 space-y-4">
       <div
         ref="resultCard"
-        class="rounded-xl border-2 p-6"
+        class="rounded-xl border-2 p-6 font-inter"
         :class="result.borderClass"
       >
         <div class="flex items-center gap-4">
@@ -168,7 +168,7 @@
             />
             <template v-else>{{ result.emoji }}</template>
           </div>
-          <p class="font-bold text-2xl mt-2" :class="result.textClass">{{ result.label }}</p>
+          <p class="font-display font-bold text-2xl mt-2" :class="result.textClass">{{ result.label }}</p>
           <p class="text-sm font-medium text-gray-50 mt-2">{{ result.detail }}</p>
           <p v-if="result.lastSeenDate" class="text-xs text-gray-400 mt-1">
             Last activity: {{ result.lastSeenDate }}
@@ -450,7 +450,7 @@
     >
       <div
         ref="shareFrameCard"
-        class="rounded-3xl overflow-hidden flex flex-col justify-between"
+        class="rounded-3xl overflow-hidden flex flex-col justify-between font-inter"
         style="width: 540px; height: 540px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.14); background: radial-gradient(600px 420px at 12% 0%, rgba(34, 197, 94, 0.10), transparent 60%), radial-gradient(560px 400px at 100% 10%, rgba(220, 38, 38, 0.08), transparent 60%), linear-gradient(180deg, #14161d 0%, #0e0f14 100%);"
       >
         <div class="flex items-center justify-center px-8 pt-6 pb-1">
@@ -1037,8 +1037,11 @@ export default {
         }
       });
       verdictSlot.appendChild(clone);
-      // Let the avatar decode and layout settle before rasterizing.
+      // Let fonts, avatar decode, and layout settle before rasterizing.
       await this.$nextTick();
+      if (document.fonts && document.fonts.ready) {
+        try { await document.fonts.ready; } catch (_) {}
+      }
       await new Promise((resolve) => setTimeout(resolve, 100));
       const canvas = await html2canvas(this.$refs.shareFrameCard, {
         width: 540,
