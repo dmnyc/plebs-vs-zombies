@@ -26,6 +26,8 @@ export default {
         // loads (font-display: swap) and looks nothing like it.
         'horror': ['"Creepster"', 'sans-serif'],
         'main': ['"Geist"', 'sans-serif'],
+        'inter': ['"Inter"', 'sans-serif'],
+        'display': ['"Montserrat"', 'sans-serif'],
       },
       keyframes: {
         float: {

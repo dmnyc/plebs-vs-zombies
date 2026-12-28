@@ -1,7 +1,7 @@
 // Dev-only: renders the zombiecheck OG card to PNGs without deploying, so the
 // design can be checked locally (node scripts/preview-og-card.mjs [outDir]).
 // Mirrors exactly what api/zombiecheck-og.js does on the edge.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -23,12 +23,16 @@ globalThis.__dirname = fileURLToPath(new URL('../node_modules/@vercel/og/dist/',
 }
 const { ImageResponse } = await import('@vercel/og');
 const { buildCard, loadAvatar, getFonts } = await import('../api/zombiecheck-og.js');
-const { canonicalNpub, fetchArchivesProfile, resolveHex } = await import(
+const { canonicalNpub, fetchSharedProfile, resolveHex } = await import(
   '../api/_lib/nostr-profile.js'
 );
 
 const outDir = process.argv[2] || 'screenshots/og-preview';
 mkdirSync(outDir, { recursive: true });
+
+const wordmark = `data:image/svg+xml;base64,${readFileSync(
+  new URL('../public/zombie_check_wordmark.svg', import.meta.url),
+).toString('base64')}`;
 
 const cases = [
   { label: 'nvk', npub: 'npub1az9xj85cmxv8e9j9y80lvqp97crsqdu2fpu3srwthd99qfu9qsgstam8y8' },
@@ -44,12 +48,12 @@ for (const c of cases) {
     const hex = c.hex || resolveHex(c.npub);
     if (!hex) throw new Error(`unresolvable npub for case ${c.label}`);
     npub = canonicalNpub(hex);
-    profile = profile || (await fetchArchivesProfile(hex));
+    profile = profile || (await fetchSharedProfile(hex));
   }
   const avatar = await loadAvatar(profile?.picture);
-  const image = new ImageResponse(buildCard({ profile, npub, avatar }), {
+  const image = new ImageResponse(buildCard({ profile, npub, avatar, wordmark }), {
     width: 1200,
-    height: 675,
+    height: 630,
     fonts,
     emoji: 'twemoji',
   });

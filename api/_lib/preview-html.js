@@ -12,9 +12,9 @@ const TITLE_MARKER = 'Zombie Check | Is that Nostr user a zombie?';
 const DESCRIPTION_MARKER =
   "Check whether any Nostr user is a zombie and see how long they've been gone. No sign-in required.";
 const OG_IMAGE_LINE =
-  '<meta property="og:image" content="https://plebsvszombies.cc/zombiecheck-social-share.png">';
+  '<meta property="og:image" content="https://plebsvszombies.cc/zombie_check_social_card.png">';
 const TWITTER_IMAGE_LINE =
-  '<meta property="twitter:image" content="https://plebsvszombies.cc/zombiecheck-social-share.png">';
+  '<meta property="twitter:image" content="https://plebsvszombies.cc/zombie_check_social_card.png">';
 
 // og:image/twitter:image point at a canonical domain so every share —
 // wherever the page is reached from — resolves to the same cached PNG,

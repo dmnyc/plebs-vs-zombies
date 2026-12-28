@@ -1,3 +1,5 @@
+import { readFileSync, existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildShareNote,
@@ -146,4 +148,50 @@ describe("loadImageAsBase64", () => {
     expect(dataUrl).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
+});
+
+describe("Zombie Check Mutable-parity redesign", () => {
+  const root = resolve(process.cwd());
+  const vueSrc = readFileSync(
+    resolve(root, "src/components/ZombieCheck.vue"),
+    "utf8",
+  );
+  const htmlSrc = readFileSync(
+    resolve(root, "public/zombiecheck.html"),
+    "utf8",
+  );
+
+  it("ships the Zombie Check wordmark asset", () => {
+    expect(existsSync(resolve(root, "public/zombie_check_wordmark.svg"))).toBe(
+      true,
+    );
+  });
+
+  for (const [label, src] of [
+    ["ZombieCheck.vue", vueSrc],
+    ["public/zombiecheck.html", htmlSrc],
+  ]) {
+    it(`${label} uses the 540x540 (1080x1080 @ 2x) dark share frame with the wordmark and PVZ footer`, () => {
+      expect(src).toContain("width: 540px");
+      expect(src).toContain("height: 540px");
+      expect(src).toContain("/zombie_check_wordmark.svg");
+      expect(src).toContain("#14161d 0%, #0e0f14 100%");
+      expect(src).toContain("plebsvszombies.cc/zombiecheck");
+    });
+
+    it(`${label} keeps the PVZ-only byline in the result card and omits Mutable branding`, () => {
+      expect(src).toContain('src="/logo.svg"');
+      expect(src).toContain("Plebs vs. Zombies");
+      expect(src).not.toContain("mutable_logo");
+      expect(src).not.toContain("mutable.top");
+      expect(src).toContain("top = '0.5em'");
+      expect(src).not.toContain("watermark.remove()");
+    });
+
+    it(`${label} uses Mutable's translucent verdict tints and unconditional anatomical heart SVG`, () => {
+      expect(src).toContain("border-green-500/40 bg-green-500/10");
+      expect(src).toContain("/heart-anatomical.svg");
+      expect(src).not.toContain("supportsAnatomicalHeart");
+    });
+  }
 });
