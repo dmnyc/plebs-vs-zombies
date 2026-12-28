@@ -534,7 +534,9 @@ class BackupService {
       this.setupAutomaticBackups(parseInt(intervalDays, 10));
     }
 
-    // Auto-restore from relay if no local backups exist
+    // Recover settings from relay if no local backups exist. The backup's
+    // follow list is only saved locally: publishing it here would replace the
+    // user's current follows with an old list without asking.
     try {
       const localBackups = await this.getBackups();
 
@@ -559,9 +561,9 @@ class BackupService {
 
           // Get most recent backup (already sorted newest first)
           const mostRecent = relayBackups[0];
-          console.log(`[BackupService] Auto-restoring backup from ${new Date(mostRecent.timestamp * 1000).toLocaleString()}`);
+          console.log(`[BackupService] Recovering settings from backup of ${new Date(mostRecent.timestamp * 1000).toLocaleString()}`);
 
-          // Restore the backup
+          // Restore settings only, never the live follow list
           const result = await relayBackupService.restoreBackup(mostRecent.dTag);
 
           if (result.success) {

@@ -1406,7 +1406,7 @@ export default {
       this.restoringBackup = dTag;
 
       try {
-        const result = await relayBackupService.restoreBackup(dTag);
+        const result = await relayBackupService.restoreBackup(dTag, { publishFollowList: true });
         if (result.success) {
           const restoredItems = result.restored.join(', ');
           const followMessage = result.followListRestored
