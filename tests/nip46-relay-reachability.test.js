@@ -187,3 +187,26 @@ describe('auth_url handling', () => {
     expect(nip46Service.pendingAuthUrl).toBe('https://signer.example/approve');
   });
 });
+
+describe('_handleAuthUrl', () => {
+  const opened = [];
+  beforeEach(() => {
+    setPage('https:', 'plebsvszombies.cc');
+    opened.length = 0;
+    globalThis.window.open = (url) => opened.push(url);
+    nip46Service.pendingAuthUrl = null;
+  });
+
+  it("opens the signer's web page", () => {
+    nip46Service._handleAuthUrl('https://signer.example/approve?id=1');
+    expect(opened).toEqual(['https://signer.example/approve?id=1']);
+  });
+
+  it('never opens an address that would run code here', () => {
+    for (const url of ['javascript:alert(1)', ' javascript:alert(1)', 'data:text/html,<script>1</script>', '', null]) {
+      nip46Service._handleAuthUrl(url);
+    }
+    expect(opened).toEqual([]);
+    expect(nip46Service.pendingAuthUrl).toBeNull();
+  });
+});

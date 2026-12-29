@@ -311,6 +311,7 @@ import immunityService from '../services/immunityService';
 import backupService from '../services/backupService';
 import easterEggData from '../data/easterEggs.js';
 import scanManager, { scanState } from '../services/scanManager';
+import { holdsSecret } from '../utils/secrets';
 
 export default {
   name: 'DashboardView',
@@ -608,6 +609,9 @@ export default {
       const q = this.toolProfile
         ? (this.toolProfile.npub || this.toolProfile.pubkey)
         : this.toolSearch.trim();
+      // A private key must not end up in the page address and the browser's
+      // history. The search box already says what's wrong.
+      if (holdsSecret(q)) return;
       this.$router.push(q ? { path: '/zombiecheck', query: { q } } : '/zombiecheck');
     },
     goToScoutMode() {
@@ -625,6 +629,7 @@ export default {
         return;
       }
       const q = this.toolSearch.trim();
+      if (holdsSecret(q)) return;
       this.$router.push(q ? { path: '/scout', query: { q } } : '/scout');
     },
     goToBackups() {

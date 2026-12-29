@@ -157,6 +157,13 @@ class Nip46Service {
   }
 
   _handleAuthUrl(authUrl) {
+    // The signer picks this address. Only ever open a web page: a javascript:
+    // address would run with this page's access.
+    if (!/^https?:\/\//i.test(String(authUrl))) {
+      console.warn('[NIP-46] Ignored an authorization address that is not a web page');
+      return;
+    }
+
     console.log('[NIP-46] Signer requested user authorization:', authUrl);
     this.pendingAuthUrl = authUrl;
 

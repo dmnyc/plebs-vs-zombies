@@ -968,7 +968,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
     // third-party observer, like the Primal cache above.
     let bsCooldownUntil = 0; // epoch ms; a 429 backs us off until then
     async function fetchBrainstormSuggest(query, limit = 8, excludePubkeys = []) {
-      if (Date.now() < bsCooldownUntil) return [];
+      if (holdsSecret(query) || Date.now() < bsCooldownUntil) return [];
       try {
         const resp = await fetch('https://api.brainstorm.world/search/pubkeys', {
           method: 'POST',
@@ -1063,6 +1063,15 @@ Classification bands mirror the in-app ZombieCheck.vue component:
       els.error.classList.toggle('hidden', !text);
     }
 
+    // A name search hands whatever was typed to outside services. A private
+    // key pasted there by mistake must never make the trip (mirrors
+    // src/utils/secrets.js).
+    const SECRET_WARNING =
+      "That's a private key! It wasn't sent anywhere, and you should never share it. Paste the public one, which starts with npub.";
+    function holdsSecret(text) {
+      return /n(sec|cryptsec)1/i.test(String(text ?? ''));
+    }
+
     function looksLikeIdentifier(value) {
       const v = value.trim();
       return v.startsWith('npub1') || v.startsWith('nprofile1') || /^[0-9a-f]{64}$/i.test(v);
@@ -1072,6 +1081,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
     const PRIMAL_ENDPOINTS = ['wss://cache2.primal.net/v1', 'wss://cache1.primal.net/v1'];
 
     function searchUsers(query, limit = 8) {
+      if (holdsSecret(query)) return Promise.resolve([]);
       return new Promise((resolve) => {
         let settled = false;
         let endpointIndex = 0;
@@ -1178,7 +1188,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
         row.className = 'w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-gray-700 transition-colors';
         const label = p.display_name || p.name || 'Anonymous';
         row.innerHTML = `
-          <img src="${p.picture || '/default-avatar.svg'}" onerror="this.src='/default-avatar.svg'"
+          <img src="${escapeHtml(p.picture || '/default-avatar.svg')}" onerror="this.src='/default-avatar.svg'"
                class="w-8 h-8 rounded-full object-cover bg-gray-700 flex-shrink-0" alt="" />
           <span class="min-w-0">
             <span class="block text-sm text-white truncate">${escapeHtml(label)}</span>
@@ -1210,6 +1220,13 @@ Classification bands mirror the in-app ZombieCheck.vue component:
     els.input.addEventListener('input', () => {
       const value = els.input.value.trim();
       if (debounceId) clearTimeout(debounceId);
+      if (holdsSecret(value)) {
+        searchSeq++; // drop a search still on its way back
+        hideResults();
+        setError(SECRET_WARNING);
+        return;
+      }
+      if (els.error.textContent === SECRET_WARNING) setError('');
       if (value.length < 2 || looksLikeIdentifier(value)) { hideResults(); return; }
       const seq = ++searchSeq;
       // Match the app's search: the spinner shows on the keystroke, keeps
@@ -1273,6 +1290,7 @@ Classification bands mirror the in-app ZombieCheck.vue component:
         let relayHints = Array.isArray(presetRelayHints) ? presetRelayHints : [];
         if (!hex) {
           const rawInput = els.input.value.trim();
+          if (holdsSecret(rawInput)) throw new Error(SECRET_WARNING);
           if (looksLikeIdentifier(rawInput)) {
             const resolved = resolveIdentifier(rawInput);
             hex = resolved.pubkey;
