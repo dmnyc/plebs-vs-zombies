@@ -2,6 +2,7 @@ import { nip19 } from 'nostr-tools';
 import nostrService from './nostrService';
 import primalCacheService from './primalCacheService';
 import * as brainstormSearchService from './brainstormSearchService';
+import { holdsSecret } from '../utils/secrets';
 
 // DEPRECATED: This cache will be removed once Vertex API is integrated
 // Currently used as fallback when Primal cache is unavailable
@@ -130,7 +131,8 @@ class ProfileSearchService {
    * @returns {Promise<Array>} - Array of matching profiles
    */
   async searchProfiles(query, limit = 10, onResult = null) {
-    if (!query || query.length < 2) {
+    // Never let a private key out, whichever box it was pasted into.
+    if (!query || query.length < 2 || holdsSecret(query)) {
       return [];
     }
 

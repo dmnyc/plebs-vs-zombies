@@ -89,6 +89,7 @@
 
 <script>
 import profileSearchService from '../services/profileSearchService';
+import { holdsSecret, SECRET_WARNING } from '../utils/secrets';
 
 export default {
   name: 'ProfileSearchInput',
@@ -165,6 +166,16 @@ export default {
 
       // Empty input
       if (!value) {
+        this.suggestions = [];
+        this.showDropdown = false;
+        this.searching = false;
+        return;
+      }
+
+      // A private key pasted by mistake: say so and look nothing up
+      if (holdsSecret(value)) {
+        this.validationMessage = SECRET_WARNING;
+        this.validationState = 'error';
         this.suggestions = [];
         this.showDropdown = false;
         this.searching = false;
@@ -362,6 +373,10 @@ export default {
 
       if (!value) {
         return { valid: false, error: 'Please enter a username, npub, or hex pubkey' };
+      }
+
+      if (holdsSecret(value)) {
+        return { valid: false, error: SECRET_WARNING };
       }
 
       // Check if it's an npub, nprofile, or raw hex pubkey

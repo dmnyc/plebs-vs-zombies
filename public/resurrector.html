@@ -866,8 +866,8 @@ This tool works by:
           throw new Error('Please enter a public key (npub or hex)');
         }
 
-        // Validate input - reject if it's an nsec
-        if (npubInput.startsWith('nsec')) {
+        // Validate input - reject if there's a private key anywhere in it
+        if (/n(sec|cryptsec)1/i.test(npubInput)) {
           throw new Error('Invalid input: You entered a private key (nsec) but a public key (npub) is required. Switch to "Private Key" mode to use your nsec for resurrection.');
         }
 
@@ -876,6 +876,12 @@ This tool works by:
           const decoded = window.NostrTools.nip19.decode(npubInput);
           // nprofile returns an object with pubkey, npub returns the pubkey directly
           return decoded.data.pubkey || decoded.data;
+        }
+
+        // Whatever is returned here goes to every relay, so let nothing but a
+        // public key through
+        if (!/^[0-9a-f]{64}$/i.test(npubInput)) {
+          throw new Error('Please enter a valid public key (npub or hex)');
         }
         return npubInput;
       }
@@ -967,6 +973,12 @@ This tool works by:
       }
     }
 
+    // Profiles are written by strangers: show them as text, never as HTML
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
     function displayResults(privkey) {
       const resultsSection = document.getElementById('results-section');
       const authMethod = document.querySelector('input[name="authMethod"]:checked').value;
@@ -1008,12 +1020,12 @@ This tool works by:
         html += `
           <div class="bg-gray-800 p-4 rounded-lg border border-gray-700 mb-4">
             <div class="mb-3">
-              <div class="font-mono text-sm text-gray-400">Event ID: ${profile.eventId.substring(0, 16)}...</div>
+              <div class="font-mono text-sm text-gray-400">Event ID: ${escapeHtml(profile.eventId.substring(0, 16))}...</div>
               <div class="text-xs text-gray-500">Created: ${date}</div>
             </div>
             <div class="mb-3">
               <h4 class="text-sm font-medium text-gray-300 mb-1">Profile Data:</h4>
-              <pre class="text-xs bg-gray-900 p-2 rounded overflow-x-auto text-gray-400">${JSON.stringify(profile.metadata, null, 2)}</pre>
+              <pre class="text-xs bg-gray-900 p-2 rounded overflow-x-auto text-gray-400">${escapeHtml(JSON.stringify(profile.metadata, null, 2))}</pre>
             </div>
             ${isReadOnly ?
               '<div class="bg-gray-700 text-gray-400 w-full py-3 px-4 rounded text-center">🔒 Sign in to resurrect</div>' :
